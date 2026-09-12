@@ -1,0 +1,94 @@
+﻿@model IEnumerable<LogiChain.Models.Shipment>
+
+@{
+    ViewData["Title"] = "Shipments Dashboard";
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-cubes text-primary me-2"></i>Shipments Operations Management</h2>
+        <a asp-action="Create" class="btn btn-success"><i class="fas fa-plus me-2"></i>Create New Shipment</a>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Tracking Number</th>
+                            <th>QR Code</th>
+                            <th>Sender / Receiver</th>
+                            <th>Weight</th>
+                            <th>Status</th>
+                            <th>Created At</th>
+                            <th class="text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td>
+                                    <strong class="text-primary">@item.TrackingNumber</strong>
+                                </td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(item.QrCodePath))
+                                    {
+                                        <a href="@item.QrCodePath" target="_blank">
+                                            <img src="@item.QrCodePath" alt="QR" class="img-thumbnail" style="max-height: 50px;" />
+                                        </a>
+                                    }
+                                </td>
+                                <td>
+                                    <small class="text-muted">From:</small> @item.SenderName <br />
+                                    <small class="text-muted">To:</small> @item.ReceiverName
+                                </td>
+                                <td>@item.Weight KG</td>
+                                <td>
+                                    @{
+                                        var badgeClass = item.Status switch
+                                        {
+                                            LogiChain.Models.Enums.ShipmentStatus.Created => "bg-info text-dark",
+                                            LogiChain.Models.Enums.ShipmentStatus.InWarehouse => "bg-warning text-dark",
+                                            LogiChain.Models.Enums.ShipmentStatus.InTransit => "bg-primary",
+                                            LogiChain.Models.Enums.ShipmentStatus.Delivered => "bg-success",
+                                            LogiChain.Models.Enums.ShipmentStatus.Delayed => "bg-danger",
+                                            _ => "bg-secondary"
+                                        };
+                                    }
+                                    <span class="badge @badgeClass">@item.Status</span>
+                                </td>
+                                <td>@item.CreatedAt.ToString("g")</td>
+                                <td class="text-center">
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <a asp-action="Track" asp-route-trackingNumber="@item.TrackingNumber" class="btn btn-info text-white" title="Live Tracking Map">
+                                            <i class="fas fa-broadcast-tower"></i> Live Track
+                                        </a>
+
+                                        <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-outline-primary" title="Shipment Info Details">
+                                            <i class="fas fa-info-circle"></i> Details
+                                        </a>
+
+                                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-outline-secondary" title="Edit / Dispatch">
+                                            <i class="fas fa-edit"></i> Edit
+                                        </a>
+
+                                        <form asp-action="CancelShipment" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Are you sure you want to cancel this shipment?');">
+                                            <button type="submit" class="btn btn-outline-danger h-100" style="border-top-left-radius: 0; border-bottom-left-radius: 0;" title="Cancel Shipment">
+                                                <i class="fas fa-ban"></i> Cancel
+                                            </button>
+                                        </form>
+                                        <a asp-controller="Driver" asp-action="Index" asp-route-trackingNumber="@item.TrackingNumber" class="btn btn-warning text-dark" target="_blank" title="Open Driver Simulator">
+                                            <i class="fas fa-truck"></i> Driver Panel
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

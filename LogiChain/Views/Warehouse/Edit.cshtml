@@ -1,0 +1,61 @@
+﻿@model LogiChain.Models.Warehouse
+
+@{
+    ViewData["Title"] = "Edit Warehouse";
+}
+
+<div class="container mt-4" style="max-width: 650px;">
+    <div class="card shadow-sm border-success">
+        <div class="card-header bg-success text-white">
+            <h4 class="mb-0"><i class="fas fa-edit me-2"></i>Update Warehouse Specifications</h4>
+        </div>
+        <div class="card-body">
+            <form asp-action="Edit" method="post">
+                <input type="hidden" asp-for="Id" />
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                <div class="mb-3">
+                    <label asp-for="CompanyId" class="form-label fw-bold">Logistics Operator</label>
+                    <select asp-for="CompanyId" class="form-select" asp-items="ViewBag.CompanyId"></select>
+                    <span asp-validation-for="CompanyId" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Name" class="form-label fw-bold">Warehouse Name</label>
+                    <input asp-for="Name" class="form-control" />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Address" class="form-label fw-bold">Location Address</label>
+                    <input asp-for="Address" class="form-control" />
+                    <span asp-validation-for="Address" class="text-danger small"></span>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-4">
+                        <label asp-for="MaxCapacity" class="form-label fw-bold">Maximum Capacity</label>
+                        <input asp-for="MaxCapacity" class="form-control" type="number" />
+                        <span asp-validation-for="MaxCapacity" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6 mb-4">
+                        <label asp-for="CurrentCapacity" class="form-label fw-bold">Current Logged Capacity</label>
+                        <input asp-for="CurrentCapacity" class="form-control" type="number" />
+                        <span asp-validation-for="CurrentCapacity" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Back to List</a>
+                    <button type="submit" class="btn btn-success px-4">Commit Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

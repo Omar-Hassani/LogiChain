@@ -1,0 +1,78 @@
+﻿@model LogiChain.Models.Shipment
+
+@{
+    ViewData["Title"] = "Update Shipment";
+}
+
+<div class="container mt-4">
+    <div class="card shadow-sm">
+        <div class="card-header bg-secondary text-white">
+            <h4 class="mb-0"><i class="fas fa-edit me-2"></i>Edit Shipment Logistics & Status</h4>
+        </div>
+        <div class="card-body">
+            <div class="row mb-4">
+                <div class="col-md-8">
+                    <h5>Tracking Number: <strong class="text-primary">@Model.TrackingNumber</strong></h5>
+                    <p class="text-muted">Created On: @Model.CreatedAt.ToString("F")</p>
+                </div>
+                <div class="col-md-4 text-md-end">
+                    <img src="@Model.QrCodePath" alt="QR Code" class="img-thumbnail" style="max-height: 90px;" />
+                </div>
+            </div>
+
+            <form asp-action="Edit" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                <input type="hidden" asp-for="Id" />
+                <input type="hidden" asp-for="TrackingNumber" />
+                <input type="hidden" asp-for="QrCodePath" />
+                <input type="hidden" asp-for="CreatedAt" />
+                <input type="hidden" asp-for="CompanyId" />
+
+                <h5 class="text-secondary border-bottom pb-2 mb-3">Core Details (Read-Only)</h5>
+                <div class="row g-3 mb-4 bg-light p-3 rounded">
+                    <div class="col-md-4">
+                        <label class="fw-bold">Sender:</label>
+                        <input asp-for="SenderName" class="form-control" readonly />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="fw-bold">Receiver:</label>
+                        <input asp-for="ReceiverName" class="form-control" readonly />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="fw-bold">Weight (KG):</label>
+                        <input asp-for="Weight" class="form-control" readonly />
+                    </div>
+                </div>
+
+                <h5 class="text-secondary border-bottom pb-2 mb-3">Logistics Dispatch Operations</h5>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold text-primary">Current Warehouse Location</label>
+                        <select asp-for="WarehouseId" class="form-select" asp-items="ViewBag.WarehouseId">
+                            <option value="">-- In Transit / No Warehouse --</option>
+                        </select>
+                        <span asp-validation-for="WarehouseId" class="text-danger"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold text-primary">Shipment Lifecycle Status</label>
+                        <select asp-for="Status" class="form-select" asp-items="ViewBag.Status">
+                        </select>
+                        <span asp-validation-for="Status" class="text-danger"></span>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a asp-action="Index" class="btn btn-secondary">Back to List</a>
+                    <button type="submit" class="btn btn-success px-4">Save Lifecycle Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

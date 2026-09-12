@@ -1,0 +1,107 @@
+﻿@model LogiChain.Models.Shipment
+
+@{
+    ViewData["Title"] = "Driver Control Simulator";
+}
+
+<div class="container mt-4">
+    <div class="card shadow-sm border-warning">
+        <div class="card-header bg-warning text-dark">
+            <h4 class="mb-0"><i class="fas fa-truck me-2"></i>Driver GPS Simulation Hub</h4>
+        </div>
+        <div class="card-body">
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <h5>Shipment: <strong class="text-primary">@Model.TrackingNumber</strong></h5>
+                    <p class="mb-1"><strong>Receiver:</strong> @Model.ReceiverName</p>
+                    <p class="mb-0"><strong>Current Status:</strong> <span id="currentStatus" class="badge bg-secondary">@Model.Status</span></p>
+                </div>
+                <div class="col-md-6 text-md-end d-flex align-items-center justify-content-md-end mt-3 mt-md-0">
+                    <button id="btnStartTrip" class="btn btn-success btn-lg me-2">
+                        <i class="fas fa-play me-1"></i> Start Live Delivery Run
+                    </button>
+                    <button id="btnStopTrip" class="btn btn-danger btn-lg" disabled>
+                        <i class="fas fa-stop me-1"></i> Halt Trip
+                    </button>
+                </div>
+            </div>
+
+            <div class="border rounded p-3 bg-light">
+                <h6><i class="fas fa-satellite me-2 text-info"></i>Live Telemetry Stream logs:</h6>
+                <div id="telemetryLogs" class="bg-dark text-success p-3 rounded font-monospace" style="height: 200px; overflow-y: auto; font-size: 13px;">
+                    [System] Simulator initialized. Ready to broadcast GPS packets...
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.0/signalr.min.js" crossorigin="anonymous"></script>
+
+    <script>
+        // 1. الاتصال بـ SignalR Hub
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl("/trackingHub")
+            .withAutomaticReconnect()
+            .build();
+
+        connection.start().then(() => {
+            logContainer.innerHTML += `<br/>[SignalR] Connected to telemetry server.`;
+        }).catch(err => console.error(err.toString()));
+
+        // 2. إحداثيات وهمية (مخطط سير داخل حماة كمثال للاختبار والتتبع اللحظي)
+        const mockCoordinates = [
+            { lat: 35.1318, lng: 36.7578, note: "Leaving Main Hama Warehouse" },
+            { lat: 35.1335, lng: 36.7595, note: "Passing Highway Intersection" },
+            { lat: 35.1360, lng: 36.7620, note: "Cruising Speed - In Transit" },
+            { lat: 35.1392, lng: 36.7665, note: "Approaching Destination District" },
+            { lat: 35.1420, lng: 36.7710, note: "Arrived at Customer Delivery Location" }
+        ];
+
+        let currentIndex = 0;
+        let intervalId = null;
+        const logContainer = document.getElementById("telemetryLogs");
+
+        document.getElementById("btnStartTrip").addEventListener("click", function () {
+            document.getElementById("btnStartTrip").disabled = true;
+            document.getElementById("btnStopTrip").disabled = false;
+            document.getElementById("currentStatus").className = "badge bg-primary";
+            document.getElementById("currentStatus").innerText = "InTransit";
+
+            // محاكاة إرسال الإحداثيات كل 3 ثوانٍ
+            intervalId = setInterval(() => {
+                if (currentIndex < mockCoordinates.length) {
+                    const coord = mockCoordinates[currentIndex];
+                    const statusStr = currentIndex === mockCoordinates.length - 1 ? "Delivered" : "InTransit";
+
+                    if (statusStr === "Delivered") {
+                        document.getElementById("currentStatus").className = "badge bg-success";
+                        document.getElementById("currentStatus").innerText = "Delivered";
+                    }
+
+                    // 🔥 استدعاء الدالة داخل الـ SignalR Hub مباشرة لإرسال الإحداثيات اللحظية
+                    connection.invoke("SendLocationUpdate", "@Model.TrackingNumber", coord.lat, coord.lng, statusStr)
+                        .then(() => {
+                            logContainer.innerHTML += `<br/>[GPS Pack] Sent: Lat ${coord.lat}, Lng ${coord.lng} -> (${coord.note})`;
+                            logContainer.scrollTop = logContainer.scrollHeight;
+                        })
+                        .catch(err => console.error(err.toString()));
+
+                    currentIndex++;
+                } else {
+                    clearInterval(intervalId);
+                    logContainer.innerHTML += `<br/>[System] Delivery run simulation completed successfully.`;
+                    document.getElementById("btnStopTrip").disabled = true;
+                }
+            }, 3000);
+        });
+
+        document.getElementById("btnStopTrip").addEventListener("click", function () {
+            clearInterval(intervalId);
+            document.getElementById("btnStartTrip").disabled = false;
+            document.getElementById("btnStopTrip").disabled = true;
+            logContainer.innerHTML += `<br/>[System] Driver paused the simulation stream.`;
+        });
+    </script>
+}

@@ -1,0 +1,135 @@
+﻿@model LogiChain.Models.Shipment
+
+@{
+    ViewData["Title"] = "Live Shipment Tracking";
+    // السماح للزوار غير المسجلين برؤية هذه الصفحة لأنها معلّمة بـ [AllowAnonymous]
+}
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+<div class="container mt-4">
+    <div class="row g-4">
+        <div class="col-md-5">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-route me-2 text-warning"></i>Tracking Details</h5>
+                    <span class="badge bg-primary">@Model.TrackingNumber</span>
+                </div>
+                <div class="card-body">
+                    <div class="text-center mb-3">
+                        <img src="@Model.QrCodePath" alt="QR Code" class="img-fluid border p-2 rounded" style="max-width: 130px;" />
+                        <p class="small text-muted mt-1">Scan to track on mobile</p>
+                    </div>
+
+                    <table class="table table-sm table-borderless">
+                        <tr><td><strong>Sender:</strong></td><td>@Model.SenderName</td></tr>
+                        <tr><td><strong>Receiver:</strong></td><td>@Model.ReceiverName</td></tr>
+                        <tr><td><strong>Weight:</strong></td><td>@Model.Weight KG</td></tr>
+                        <tr>
+                            <td><strong>Live Status:</strong></td>
+                            <td>
+                                <span id="liveStatusBadge" class="badge bg-primary">@Model.Status</span>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-header bg-light">
+                    <h6 class="mb-0"><i class="fas fa-history me-2 text-secondary"></i>Shipment Journey Timeline</h6>
+                </div>
+                <div class="card-body p-0" style="max-height: 250px; overflow-y: auto;">
+                    <ul class="list-group list-group-flush" id="timelineLogs">
+                        @foreach (var log in Model.ShipmentLogs)
+                        {
+                            <li class="list-group-item">
+                                <div class="d-flex justify-content-between small">
+                                    <span class="text-primary fw-bold">@log.StatusUpdated</span>
+                                    <span class="text-muted">@log.Timestamp.ToString("g")</span>
+                                </div>
+                                <p class="mb-0 small text-secondary">@log.Notes</p>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-7">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-map-marker-alt me-2"></i>Live Fleet Map Tracking</h5>
+                </div>
+                <div class="card-body p-0">
+                    <div id="map" style="width: 100%; height: 550px; min-height: 450px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.0/signalr.min.js" crossorigin="anonymous"></script>
+
+    <script>
+        // أ. تهيئة وإعداد الخريطة الافتراضية (موقعة مبدئياً على إحداثيات عامة)
+        var map = L.map('map').setView([35.1318, 36.7578], 13); // إحداثيات حماة كمثال مبدئي
+
+        // جلب الصور والخرائط المفتوحة من OpenStreetMap
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        // إنشاء مؤشر الشاحنة (Marker) وضبطه على الخريطة
+        var truckMarker = L.marker([35.1318, 36.7578]).addTo(map)
+            .bindPopup('<b>Shipment Current Location</b>').openPopup();
+
+        // ب. ربط وبدء اتصال الـ SignalR مع السيرفر الخلفي
+        const connection = new signalR.HubConnectionBuilder()
+            .withUrl("/trackingHub") // نفس المسار المحقون في الـ Program.cs
+            .withAutomaticReconnect() // إعادة الاتصال تلقائياً لو انقطع الإنترنت
+            .build();
+
+        // ج. استقبال البث اللحظي من السيرفر عند تحرك السائق
+        connection.on("ReceiveLocationUpdate", function (latitude, longitude, status) {
+            console.log("New location received: ", latitude, longitude, status);
+
+            // 1. نقل مؤشر الشاحنة على الخريطة إلى الإحداثيات الجديدة فوراً وبنعومة
+            var newLatLng = new L.LatLng(latitude, longitude);
+            truckMarker.setLatLng(newLatLng);
+            map.panTo(newLatLng); // جعل الخريطة تتحرك وتتمركز حول الشاحنة تلقائياً
+
+            // 2. تحديث بادج الحالة على الشاشة بالوقت الفعلي
+            var badge = document.getElementById("liveStatusBadge");
+            badge.innerText = status;
+
+            // 3. إضافة سطر جديد في الـ Timeline أمام العميل ليثبت حدوث التحديث فوراً
+            var timeline = document.getElementById("timelineLogs");
+            var newLog = `
+                        <li class="list-group-item bg-light-warning">
+                            <div class="d-flex justify-content-between small">
+                                <span class="text-success fw-bold">${status}</span>
+                                <span class="text-muted">Just Now</span>
+                            </div>
+                            <p class="mb-0 small text-secondary">Live coordinates updated via GPS tracker.</p>
+                        </li>`;
+            timeline.insertAdjacentHTML('afterbegin', newLog);
+        });
+
+        // د. تشغيل الاتصال والإنضمام لمجموعة الشحنة فور فتح الصفحة
+        connection.start().then(function () {
+            console.log("SignalR Connected to Hub successfully!");
+
+            // استدعاء دالة الانضمام بداخل الـ Hub وتمرير رقم تتبع هذه الشحنة الحالية
+            connection.invoke("JoinShipmentTracking", "@Model.TrackingNumber")
+                .catch(function (err) {
+                    return console.error(err.toString());
+                });
+        }).catch(function (err) {
+            return console.error(err.toString());
+        });
+    </script>
+}
