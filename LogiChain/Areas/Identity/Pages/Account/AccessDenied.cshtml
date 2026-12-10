@@ -1,0 +1,12 @@
+@page
+@{
+    ViewData["Title"] = "غير مصرح";
+    Layout = "/Views/Shared/_AuthLayout.cshtml";
+}
+
+<div class="empty-state px-0 text-start">
+    <div class="empty-icon ms-0" style="background:#fef2f2;color:#b91c1c"><i class="bi bi-shield-lock"></i></div>
+    <h1 class="h3">لا تملك صلاحية الوصول</h1>
+    <p>حسابك لا يملك الصلاحيات اللازمة لعرض هذه الصفحة. إذا كنت تعتقد أن هذا خطأ، تواصل مع مدير النظام.</p>
+    <a href="~/" class="btn btn-primary"><i class="bi bi-house"></i> العودة للرئيسية</a>
+</div>

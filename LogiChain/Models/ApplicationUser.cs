@@ -10,15 +10,16 @@ namespace LogiChain.Models
         [StringLength(100)]
         public string FullName { get; set; } = string.Empty;
 
-        // هل السائق متاح لاستلام شحنة جديدة؟
         public bool IsAvailable { get; set; } = true;
 
-        // ربط الموظف/السائق بشركة معينة (يقبل Null في حال كان Admin عام للنظام)
+        // Company the employee belongs to (null = system-wide admin)
         public int? CompanyId { get; set; }
-        [ForeignKey("CompanyId")]
+        [ForeignKey(nameof(CompanyId))]
         public virtual Company? Company { get; set; }
 
-        // الشحنات التي يقودها هذا السائق حالياً
         public virtual ICollection<Shipment> DrivenShipments { get; set; } = new List<Shipment>();
+
+        [NotMapped]
+        public string DisplayName => string.IsNullOrWhiteSpace(FullName) ? (Email ?? UserName ?? "") : FullName;
     }
 }

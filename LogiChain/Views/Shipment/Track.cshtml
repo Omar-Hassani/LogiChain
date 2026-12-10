@@ -1,135 +1,223 @@
-﻿@model LogiChain.Models.Shipment
-
+﻿@model Shipment?
 @{
-    ViewData["Title"] = "Live Shipment Tracking";
-    // السماح للزوار غير المسجلين برؤية هذه الصفحة لأنها معلّمة بـ [AllowAnonymous]
+    ViewData["Title"] = Model == null ? "تتبع شحنة" : "تتبع " + Model.TrackingNumber;
+    var query = ViewBag.TrackingNumber as string;
+    var error = ViewBag.ErrorMessage as string;
+
+    var steps = new[] { ShipmentStatus.Created, ShipmentStatus.InWarehouse, ShipmentStatus.Dispatched, ShipmentStatus.InTransit, ShipmentStatus.Delivered };
+    int StepIndex(ShipmentStatus s) => s switch
+    {
+        ShipmentStatus.Created => 0,
+        ShipmentStatus.InWarehouse => 1,
+        ShipmentStatus.Dispatched => 2,
+        ShipmentStatus.InTransit or ShipmentStatus.Delayed => 3,
+        ShipmentStatus.Delivered => 4,
+        _ => 0
+    };
 }
 
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+@section Styles {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+}
 
-<div class="container mt-4">
-    <div class="row g-4">
-        <div class="col-md-5">
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0"><i class="fas fa-route me-2 text-warning"></i>Tracking Details</h5>
-                    <span class="badge bg-primary">@Model.TrackingNumber</span>
-                </div>
-                <div class="card-body">
-                    <div class="text-center mb-3">
-                        <img src="@Model.QrCodePath" alt="QR Code" class="img-fluid border p-2 rounded" style="max-width: 130px;" />
-                        <p class="small text-muted mt-1">Scan to track on mobile</p>
-                    </div>
-
-                    <table class="table table-sm table-borderless">
-                        <tr><td><strong>Sender:</strong></td><td>@Model.SenderName</td></tr>
-                        <tr><td><strong>Receiver:</strong></td><td>@Model.ReceiverName</td></tr>
-                        <tr><td><strong>Weight:</strong></td><td>@Model.Weight KG</td></tr>
-                        <tr>
-                            <td><strong>Live Status:</strong></td>
-                            <td>
-                                <span id="liveStatusBadge" class="badge bg-primary">@Model.Status</span>
-                            </td>
-                        </tr>
-                    </table>
-                </div>
-            </div>
-
-            <div class="card shadow-sm">
-                <div class="card-header bg-light">
-                    <h6 class="mb-0"><i class="fas fa-history me-2 text-secondary"></i>Shipment Journey Timeline</h6>
-                </div>
-                <div class="card-body p-0" style="max-height: 250px; overflow-y: auto;">
-                    <ul class="list-group list-group-flush" id="timelineLogs">
-                        @foreach (var log in Model.ShipmentLogs)
-                        {
-                            <li class="list-group-item">
-                                <div class="d-flex justify-content-between small">
-                                    <span class="text-primary fw-bold">@log.StatusUpdated</span>
-                                    <span class="text-muted">@log.Timestamp.ToString("g")</span>
-                                </div>
-                                <p class="mb-0 small text-secondary">@log.Notes</p>
-                            </li>
-                        }
-                    </ul>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-7">
-            <div class="card shadow-sm h-100">
-                <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0"><i class="fas fa-map-marker-alt me-2"></i>Live Fleet Map Tracking</h5>
-                </div>
-                <div class="card-body p-0">
-                    <div id="map" style="width: 100%; height: 550px; min-height: 450px;"></div>
-                </div>
-            </div>
-        </div>
+<div class="row justify-content-center mb-4">
+    <div class="@(Model == null ? "col-lg-7 text-center py-lg-4" : "col-12")">
+        @if (Model == null)
+        {
+            <div class="empty-icon mx-auto mb-3" style="width:72px;height:72px;border-radius:20px;display:grid;place-items:center;background:var(--lc-primary-50);color:var(--lc-primary);font-size:2rem"><i class="bi bi-geo-alt"></i></div>
+            <h1 class="page-title mb-2">تتبّع شحنتك</h1>
+            <p class="text-muted mb-4">أدخل رقم التتبع المكتوب على ملصق الشحنة لمعرفة حالتها وموقعها المباشر.</p>
+        }
+        <form method="get" asp-action="Track" class="track-box mx-auto @(Model == null ? "" : "ms-0")" style="@(Model == null ? "" : "max-width:460px;box-shadow:var(--lc-shadow-sm);border:1px solid var(--lc-border)")" role="search">
+            <input name="trackingNumber" value="@query" class="form-control ltr text-start" placeholder="LC-XXXXXXXX" aria-label="رقم التتبع" required maxlength="20" autocomplete="off" />
+            <button class="btn btn-primary px-4" type="submit"><i class="bi bi-search"></i> تتبّع</button>
+        </form>
+        @if (error != null)
+        {
+            <div class="flash flash-error mt-3 mx-auto text-start" style="max-width:560px" role="alert"><i class="bi bi-search"></i><span>@error</span></div>
+        }
     </div>
 </div>
 
+@if (Model != null)
+{
+    var current = StepIndex(Model.Status);
+    var hasLocation = Model.LastLatitude.HasValue && Model.LastLongitude.HasValue;
+
+    <div class="card mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+                <div>
+                    <div class="small-caps mb-1">رقم التتبع</div>
+                    <div class="tracking-code fs-4">@Model.TrackingNumber</div>
+                </div>
+                <div class="text-end">
+                    <div class="small-caps mb-1">الحالة الحالية</div>
+                    <span id="liveStatus"><partial name="_StatusBadge" model="Model.Status" view-data='new ViewDataDictionary(ViewData) { ["Size"] = "lg" }' /></span>
+                </div>
+            </div>
+
+            @if (Model.Status == ShipmentStatus.Cancelled)
+            {
+                <div class="flash flash-error mb-0"><i class="bi bi-x-circle"></i><span>تم إلغاء هذه الشحنة. للاستفسار تواصل مع شركة الشحن.</span></div>
+            }
+            else
+            {
+                <div class="stepper" id="stepper" data-current="@current">
+                    <span class="progress-line" style="width:@(current * 21)%"></span>
+                    @for (var i = 0; i < steps.Length; i++)
+                    {
+                        <div class="step @(i <= current ? "done" : "") @(i == current ? "current" : "")" data-step="@i">
+                            <div class="dot"><i class="bi @steps[i].Icon()"></i></div>
+                            <div class="label">@steps[i].Label()</div>
+                        </div>
+                    }
+                </div>
+                <div id="delayNotice" class="flash flash-error mt-4 mb-0 @(Model.Status == ShipmentStatus.Delayed ? "" : "d-none")" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412">
+                    <i class="bi bi-exclamation-triangle"></i><span>الشحنة متأخرة عن الموعد المتوقع. نعتذر عن التأخير ونعمل على إيصالها في أقرب وقت.</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card mb-4">
+                <div class="card-header"><h2 class="card-title"><i class="bi bi-info-circle"></i> تفاصيل الشحنة</h2></div>
+                <div class="card-body">
+                    <dl class="detail-list">
+                        <dt>المرسل</dt><dd>@Model.SenderName</dd>
+                        <dt>المستلم</dt><dd>@Model.ReceiverName</dd>
+                        <dt>الوزن</dt><dd>@Model.Weight.ToString("N2") كغ</dd>
+                        <dt>شركة الشحن</dt><dd>@Model.Company?.Name</dd>
+                        <dt>موعد التسليم</dt><dd>@Model.EstimatedDelivery.ToLocalDisplay()</dd>
+                        @if (Model.DeliveredAt.HasValue)
+                        {
+                            <dt>سُلّمت في</dt><dd class="text-success">@Model.DeliveredAt.ToLocalDisplay()</dd>
+                        }
+                    </dl>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><h2 class="card-title"><i class="bi bi-clock-history"></i> سجل الرحلة</h2></div>
+                <div class="card-body" style="max-height:420px;overflow-y:auto" id="timelineWrap">
+                    <partial name="_Timeline" model="Model.ShipmentLogs" view-data='new ViewDataDictionary(ViewData) { ["ShowActor"] = false }' />
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title"><i class="bi bi-map"></i> الموقع المباشر</h2>
+                    <span class="cell-sub" id="lastSeen">@(hasLocation ? "آخر تحديث " + Model.LastLocationAt!.Value.ToRelative() : "")</span>
+                </div>
+                <div class="map-wrap">
+                    <div id="map" role="img" aria-label="خريطة موقع الشحنة"></div>
+                    <div class="map-overlay"><span class="live-dot" id="liveDot"></span> <span id="liveText">جارٍ الاتصال…</span></div>
+                </div>
+            </div>
+            @if (!hasLocation && !Model.IsFinal)
+            {
+                <p class="cell-sub mt-2 mb-0" id="noLocation"><i class="bi bi-info-circle"></i> يظهر موقع الشحنة على الخريطة عند انطلاق السائق في رحلة التوصيل.</p>
+            }
+        </div>
+    </div>
+}
+
 @section Scripts {
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    @if (Model != null)
+    {
+        <script src="~/lib/leaflet/leaflet.js"></script>
+        <script src="~/lib/signalr/signalr.min.js"></script>
+        <script>
+            (function () {
+                const trackingNumber = @Json.Serialize(Model.TrackingNumber);
+                const initial = @Json.Serialize(Model.LastLatitude.HasValue ? new[] { Model.LastLatitude.Value, Model.LastLongitude!.Value } : null);
+                const fallback = [35.1318, 36.7578]; // Hama
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.0/signalr.min.js" crossorigin="anonymous"></script>
+                const map = L.map("map", { zoomControl: true }).setView(initial || fallback, initial ? 14 : 11);
+                L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                    maxZoom: 19, attribution: "© OpenStreetMap"
+                }).addTo(map);
 
-    <script>
-        // أ. تهيئة وإعداد الخريطة الافتراضية (موقعة مبدئياً على إحداثيات عامة)
-        var map = L.map('map').setView([35.1318, 36.7578], 13); // إحداثيات حماة كمثال مبدئي
+                const truckIcon = L.divIcon({ className: "", html: '<div class="truck-marker"><i class="bi bi-truck"></i></div>', iconSize: [40, 40], iconAnchor: [20, 20] });
+                let marker = initial ? L.marker(initial, { icon: truckIcon }).addTo(map) : null;
+                const path = L.polyline(initial ? [initial] : [], { color: "#1d4ed8", weight: 4, opacity: .6, dashArray: "6 8" }).addTo(map);
 
-        // جلب الصور والخرائط المفتوحة من OpenStreetMap
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap contributors'
-        }).addTo(map);
+                const liveDot = document.getElementById("liveDot");
+                const liveText = document.getElementById("liveText");
+                const setLive = (on, text) => { liveDot.classList.toggle("on", on); liveText.textContent = text; };
 
-        // إنشاء مؤشر الشاحنة (Marker) وضبطه على الخريطة
-        var truckMarker = L.marker([35.1318, 36.7578]).addTo(map)
-            .bindPopup('<b>Shipment Current Location</b>').openPopup();
+                const connection = new signalR.HubConnectionBuilder()
+                    .withUrl("/trackingHub")
+                    .withAutomaticReconnect()
+                    .build();
 
-        // ب. ربط وبدء اتصال الـ SignalR مع السيرفر الخلفي
-        const connection = new signalR.HubConnectionBuilder()
-            .withUrl("/trackingHub") // نفس المسار المحقون في الـ Program.cs
-            .withAutomaticReconnect() // إعادة الاتصال تلقائياً لو انقطع الإنترنت
-            .build();
-
-        // ج. استقبال البث اللحظي من السيرفر عند تحرك السائق
-        connection.on("ReceiveLocationUpdate", function (latitude, longitude, status) {
-            console.log("New location received: ", latitude, longitude, status);
-
-            // 1. نقل مؤشر الشاحنة على الخريطة إلى الإحداثيات الجديدة فوراً وبنعومة
-            var newLatLng = new L.LatLng(latitude, longitude);
-            truckMarker.setLatLng(newLatLng);
-            map.panTo(newLatLng); // جعل الخريطة تتحرك وتتمركز حول الشاحنة تلقائياً
-
-            // 2. تحديث بادج الحالة على الشاشة بالوقت الفعلي
-            var badge = document.getElementById("liveStatusBadge");
-            badge.innerText = status;
-
-            // 3. إضافة سطر جديد في الـ Timeline أمام العميل ليثبت حدوث التحديث فوراً
-            var timeline = document.getElementById("timelineLogs");
-            var newLog = `
-                        <li class="list-group-item bg-light-warning">
-                            <div class="d-flex justify-content-between small">
-                                <span class="text-success fw-bold">${status}</span>
-                                <span class="text-muted">Just Now</span>
-                            </div>
-                            <p class="mb-0 small text-secondary">Live coordinates updated via GPS tracker.</p>
-                        </li>`;
-            timeline.insertAdjacentHTML('afterbegin', newLog);
-        });
-
-        // د. تشغيل الاتصال والإنضمام لمجموعة الشحنة فور فتح الصفحة
-        connection.start().then(function () {
-            console.log("SignalR Connected to Hub successfully!");
-
-            // استدعاء دالة الانضمام بداخل الـ Hub وتمرير رقم تتبع هذه الشحنة الحالية
-            connection.invoke("JoinShipmentTracking", "@Model.TrackingNumber")
-                .catch(function (err) {
-                    return console.error(err.toString());
+                connection.on("LocationUpdated", function (p) {
+                    const pos = [p.lat, p.lng];
+                    if (!marker) { marker = L.marker(pos, { icon: truckIcon }).addTo(map); map.setView(pos, 15); }
+                    else { marker.setLatLng(pos); map.panTo(pos); }
+                    path.addLatLng(pos);
+                    document.getElementById("lastSeen").textContent = "آخر تحديث " + p.time;
+                    const hint = document.getElementById("noLocation"); if (hint) hint.remove();
                 });
-        }).catch(function (err) {
-            return console.error(err.toString());
-        });
-    </script>
+
+                const stepIndex = { Created: 0, InWarehouse: 1, Dispatched: 2, InTransit: 3, Delayed: 3, Delivered: 4 };
+
+                connection.on("StatusChanged", function (s) {
+                    // Badge (built with textContent: never inject server strings as HTML)
+                    const badge = document.createElement("span");
+                    badge.className = "status-badge lg st-" + s.cssKey;
+                    const icon = document.createElement("i"); icon.className = "bi " + s.icon;
+                    const label = document.createElement("span"); label.textContent = s.label;
+                    badge.append(icon, label);
+                    document.getElementById("liveStatus").replaceChildren(badge);
+
+                    // Stepper
+                    const stepper = document.getElementById("stepper");
+                    if (stepper && s.status in stepIndex) {
+                        const current = stepIndex[s.status];
+                        stepper.querySelectorAll(".step").forEach(function (el) {
+                            const i = +el.dataset.step;
+                            el.classList.toggle("done", i <= current);
+                            el.classList.toggle("current", i === current);
+                        });
+                        stepper.querySelector(".progress-line").style.width = (current * 21) + "%";
+                    }
+                    const delay = document.getElementById("delayNotice");
+                    if (delay) delay.classList.toggle("d-none", s.status !== "Delayed");
+                    if (s.status === "Cancelled" || s.status === "Delivered") setTimeout(() => location.reload(), 1500);
+
+                    // Timeline
+                    let list = document.getElementById("timeline");
+                    if (!list) {
+                        list = document.createElement("ul"); list.className = "timeline"; list.id = "timeline";
+                        document.getElementById("timelineWrap").replaceChildren(list);
+                    }
+                    const li = document.createElement("li");
+                    li.className = "timeline-item is-new st-" + s.cssKey;
+                    const markerEl = document.createElement("span"); markerEl.className = "timeline-marker";
+                    const mi = document.createElement("i"); mi.className = "bi " + s.icon; markerEl.append(mi);
+                    const head = document.createElement("div"); head.className = "timeline-head";
+                    const title = document.createElement("span"); title.className = "timeline-title"; title.textContent = s.label;
+                    const time = document.createElement("span"); time.className = "timeline-time"; time.textContent = s.time;
+                    head.append(title, time);
+                    const note = document.createElement("p"); note.className = "timeline-note"; note.textContent = s.note;
+                    li.append(markerEl, head, note);
+                    list.prepend(li);
+                });
+
+                connection.onreconnecting(() => setLive(false, "إعادة الاتصال…"));
+                connection.onreconnected(() => { setLive(true, "متصل مباشرة"); connection.invoke("JoinShipmentTracking", trackingNumber); });
+                connection.onclose(() => setLive(false, "غير متصل"));
+
+                connection.start()
+                    .then(() => connection.invoke("JoinShipmentTracking", trackingNumber))
+                    .then(() => setLive(true, "متصل مباشرة"))
+                    .catch(() => setLive(false, "تعذر الاتصال المباشر"));
+            })();
+        </script>
+    }
 }

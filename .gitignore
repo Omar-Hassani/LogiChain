@@ -361,3 +361,5 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Legacy generated QR images (QR codes are now generated on demand)
+LogiChain/wwwroot/qrCodes/

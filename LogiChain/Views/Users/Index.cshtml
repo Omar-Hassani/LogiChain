@@ -1,0 +1,85 @@
+@model IEnumerable<UserListItemViewModel>
+@{
+    ViewData["Title"] = "المستخدمون";
+    var currentRole = ViewBag.Role as string;
+    var me = User.GetUserId();
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">المستخدمون والصلاحيات</h1>
+        <p class="page-subtitle">التسجيل العام مغلق؛ يُنشئ مدير النظام حسابات الموظفين والسائقين من هنا.</p>
+    </div>
+    <div class="page-actions">
+        <a asp-action="Create" class="btn btn-primary"><i class="bi bi-person-plus"></i> مستخدم جديد</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <div class="filter-tabs">
+            <a class="filter-tab @(currentRole == null ? "active" : "")" asp-action="Index">الكل</a>
+            @foreach (var r in Roles.Names)
+            {
+                <a class="filter-tab @(currentRole == r ? "active" : "")" asp-action="Index" asp-route-role="@r">@Roles.DisplayName(r)</a>
+            }
+        </div>
+    </div>
+    @if (!Model.Any())
+    {
+        <div class="empty-state">
+            <div class="empty-icon"><i class="bi bi-people"></i></div>
+            <h3>لا يوجد مستخدمون</h3>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-modern">
+                <thead><tr><th>المستخدم</th><th>الدور</th><th>الشركة</th><th>الهاتف</th><th>شحنات نشطة</th><th>الحالة</th><th class="text-end">إجراءات</th></tr></thead>
+                <tbody>
+                    @foreach (var u in Model)
+                    {
+                        var roleTone = u.Role switch { "Admin" => "chip-danger", "Dispatcher" => "chip-primary", "Driver" => "chip-success", _ => "" };
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="avatar">@(string.IsNullOrEmpty(u.FullName) ? "?" : u.FullName.Substring(0, 1).ToUpperInvariant())</span>
+                                    <div>
+                                        <div class="cell-title">@u.FullName @if (u.Id == me) { <span class="chip ms-1">أنت</span> }</div>
+                                        <div class="cell-sub ltr">@u.Email</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><span class="chip @roleTone">@Roles.DisplayName(u.Role)</span></td>
+                            <td>@(u.CompanyName ?? "—")</td>
+                            <td class="ltr cell-sub">@(u.PhoneNumber ?? "—")</td>
+                            <td>@(u.Role == Roles.Driver ? u.ActiveShipments.ToString() : "—")</td>
+                            <td>
+                                @if (u.IsLocked)
+                                {
+                                    <span class="chip chip-danger"><i class="bi bi-lock"></i> موقوف</span>
+                                }
+                                else
+                                {
+                                    <span class="chip chip-success"><i class="bi bi-check-circle"></i> نشط</span>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a asp-action="Edit" asp-route-id="@u.Id" class="btn btn-light btn-icon btn-sm" title="تعديل"><i class="bi bi-pencil"></i></a>
+                                @if (u.Id != me)
+                                {
+                                    <form asp-action="ToggleLock" asp-route-id="@u.Id" method="post" class="d-inline" data-confirm="@(u.IsLocked ? "تفعيل" : "إيقاف") حساب «@u.FullName»؟">
+                                        <button type="submit" class="btn @(u.IsLocked ? "btn-soft" : "btn-soft-danger") btn-icon btn-sm" title="@(u.IsLocked ? "تفعيل الحساب" : "إيقاف الحساب")">
+                                            <i class="bi @(u.IsLocked ? "bi-unlock" : "bi-lock")"></i>
+                                        </button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

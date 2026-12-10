@@ -1,12 +1,29 @@
-﻿namespace LogiChain.Models.Enums
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace LogiChain.Models.Enums
 {
+    // Values are stored as integers in the database: never renumber existing members.
     public enum ShipmentStatus
     {
-        Created = 1,      // تم تسجيل الشحنة بالنظام ولكن لم تصل للمستودع بعد
-        InWarehouse = 2,  // الشحنة داخل المستودع حالياً
-        Dispatched = 3,   // تم تخصيص سائق وشاحنة للشحنة
-        InTransit = 4,    // الشحنة في الطريق الآن (تتبع لحظي)
-        Delivered = 5,    // تم التسليم بنجاح للعميل
-        Delayed = 6       // الشحنة متأخرة (سيقوم الـ Background Worker بتحويلها تلقائياً إذا تأخرت)
+        [Display(Name = "تم الإنشاء")]
+        Created = 1,
+
+        [Display(Name = "في المستودع")]
+        InWarehouse = 2,
+
+        [Display(Name = "تم الإسناد لسائق")]
+        Dispatched = 3,
+
+        [Display(Name = "قيد التوصيل")]
+        InTransit = 4,
+
+        [Display(Name = "تم التسليم")]
+        Delivered = 5,
+
+        [Display(Name = "متأخرة")]
+        Delayed = 6,
+
+        [Display(Name = "ملغاة")]
+        Cancelled = 7
     }
 }

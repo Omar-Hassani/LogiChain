@@ -1,84 +1,109 @@
-﻿using LogiChain.Interfaces;
+﻿using LogiChain.Helpers;
+using LogiChain.Interfaces;
 using LogiChain.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
 
 namespace LogiChain.Controllers
 {
-    [Authorize(Roles = "Admin")] // حماية كاملة للأدمن فقط
-    public class WarehouseController : Controller
+    [Authorize(Roles = Roles.Admin)]
+    public class WarehouseController : AppController
     {
-        private readonly IUnitOfWork _unitOfWork;
+        private const string FormFields = nameof(Warehouse.Name) + "," + nameof(Warehouse.Address) + "," +
+                                          nameof(Warehouse.MaxCapacity) + "," + nameof(Warehouse.CompanyId);
 
-        public WarehouseController(IUnitOfWork unitOfWork)
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly IShipmentService _shipmentService;
+
+        public WarehouseController(IUnitOfWork unitOfWork, IShipmentService shipmentService)
         {
             _unitOfWork = unitOfWork;
+            _shipmentService = shipmentService;
         }
 
-        // 1. عرض قائمة المستودعات (Index)
         public async Task<IActionResult> Index()
         {
-            var warehouses = await _unitOfWork.Warehouses.GetAllAsync();
+            var warehouses = await _unitOfWork.Warehouses.Query().AsNoTracking()
+                .Include(w => w.Company)
+                .OrderBy(w => w.Company!.Name).ThenBy(w => w.Name)
+                .ToListAsync();
             return View(warehouses);
         }
 
-        // 2. شاشة إضافة مستودع جديد - GET
         public async Task<IActionResult> Create()
         {
-            var companies = await _unitOfWork.Companies.GetAllAsync();
-            ViewBag.CompanyId = new SelectList(companies, "Id", "Name");
-            return View();
+            await LoadCompaniesAsync(null);
+            return View(new Warehouse());
         }
 
-        // 3. معالجة إضافة مستودع جديد - POST
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(Warehouse warehouse)
+        public async Task<IActionResult> Create([Bind(FormFields)] Warehouse warehouse)
         {
-            if (ModelState.IsValid)
+            await ValidateCompanyAsync(warehouse.CompanyId);
+            if (!ModelState.IsValid)
             {
-                await _unitOfWork.Warehouses.AddAsync(warehouse);
-                await _unitOfWork.CompleteAsync();
-                return RedirectToAction(nameof(Index));
+                await LoadCompaniesAsync(warehouse.CompanyId);
+                return View(warehouse);
             }
 
-            var companies = await _unitOfWork.Companies.GetAllAsync();
-            ViewBag.CompanyId = new SelectList(companies, "Id", "Name", warehouse.CompanyId);
-            return View(warehouse);
+            warehouse.CurrentCapacity = 0;
+            await _unitOfWork.Warehouses.AddAsync(warehouse);
+            await _unitOfWork.CompleteAsync();
+
+            NotifySuccess($"تمت إضافة المستودع «{warehouse.Name}».");
+            return RedirectToAction(nameof(Index));
         }
 
-        // 4. شاشة تعديل مستودع - GET
         public async Task<IActionResult> Edit(int id)
         {
             var warehouse = await _unitOfWork.Warehouses.GetByIdAsync(id);
             if (warehouse == null) return NotFound();
 
-            var companies = await _unitOfWork.Companies.GetAllAsync();
-            ViewBag.CompanyId = new SelectList(companies, "Id", "Name", warehouse.CompanyId);
+            await LoadCompaniesAsync(warehouse.CompanyId);
             return View(warehouse);
         }
 
-        // 5. معالجة تعديل مستودع - POST
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, Warehouse warehouse)
+        public async Task<IActionResult> Edit(int id, [Bind(FormFields)] Warehouse input)
         {
-            if (id != warehouse.Id) return NotFound();
+            var warehouse = await _unitOfWork.Warehouses.GetByIdAsync(id);
+            if (warehouse == null) return NotFound();
 
-            if (ModelState.IsValid)
+            await ValidateCompanyAsync(input.CompanyId);
+
+            if (input.CompanyId != warehouse.CompanyId &&
+                await _unitOfWork.Shipments.AnyAsync(s => s.WarehouseId == id))
             {
-                _unitOfWork.Warehouses.Update(warehouse);
-                await _unitOfWork.CompleteAsync();
-                return RedirectToAction(nameof(Index));
+                ModelState.AddModelError(nameof(input.CompanyId), "لا يمكن نقل مستودع يحتوي على شحنات إلى شركة أخرى.");
             }
 
-            var companies = await _unitOfWork.Companies.GetAllAsync();
-            ViewBag.CompanyId = new SelectList(companies, "Id", "Name", warehouse.CompanyId);
-            return View(warehouse);
+            if (input.MaxCapacity < warehouse.CurrentCapacity)
+                ModelState.AddModelError(nameof(input.MaxCapacity),
+                    $"الحمولة الحالية {warehouse.CurrentCapacity:N2} كغ أكبر من السعة الجديدة.");
+
+            if (!ModelState.IsValid)
+            {
+                input.Id = id;
+                input.CurrentCapacity = warehouse.CurrentCapacity;
+                await LoadCompaniesAsync(input.CompanyId);
+                return View(input);
+            }
+
+            warehouse.Name = input.Name.Trim();
+            warehouse.Address = input.Address.Trim();
+            warehouse.MaxCapacity = input.MaxCapacity;
+            warehouse.CompanyId = input.CompanyId;
+            await _unitOfWork.CompleteAsync();
+            await _shipmentService.RecalculateWarehouseLoadAsync(id);
+
+            NotifySuccess("تم حفظ بيانات المستودع.");
+            return RedirectToAction(nameof(Index));
         }
 
-        // 6. معالجة حذف مستودع - POST
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int id)
@@ -86,9 +111,29 @@ namespace LogiChain.Controllers
             var warehouse = await _unitOfWork.Warehouses.GetByIdAsync(id);
             if (warehouse == null) return NotFound();
 
+            if (await _unitOfWork.Shipments.AnyAsync(s => s.WarehouseId == id))
+            {
+                NotifyError($"لا يمكن حذف «{warehouse.Name}» لأنه مرتبط بشحنات. انقل الشحنات أولاً.");
+                return RedirectToAction(nameof(Index));
+            }
+
             _unitOfWork.Warehouses.Delete(warehouse);
             await _unitOfWork.CompleteAsync();
+
+            NotifySuccess($"تم حذف المستودع «{warehouse.Name}».");
             return RedirectToAction(nameof(Index));
+        }
+
+        private async Task ValidateCompanyAsync(int companyId)
+        {
+            if (!await _unitOfWork.Companies.AnyAsync(c => c.Id == companyId))
+                ModelState.AddModelError(nameof(Warehouse.CompanyId), "اختر الشركة المالكة.");
+        }
+
+        private async Task LoadCompaniesAsync(int? selected)
+        {
+            var companies = await _unitOfWork.Companies.GetAllAsync();
+            ViewBag.Companies = new SelectList(companies.OrderBy(c => c.Name), nameof(Company.Id), nameof(Company.Name), selected);
         }
     }
 }

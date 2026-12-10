@@ -1,78 +1,57 @@
-﻿@model LogiChain.Models.Shipment
-
+﻿@model ShipmentEditViewModel
 @{
-    ViewData["Title"] = "Update Shipment";
+    ViewData["Title"] = "تعديل الشحنة " + Model.TrackingNumber;
+    ViewData["CompanyLocked"] = true;
+    var statusItems = StatusUi.All.Select(s => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(s.Label(), s.ToString(), s == Model.Status));
 }
 
-<div class="container mt-4">
-    <div class="card shadow-sm">
-        <div class="card-header bg-secondary text-white">
-            <h4 class="mb-0"><i class="fas fa-edit me-2"></i>Edit Shipment Logistics & Status</h4>
-        </div>
-        <div class="card-body">
-            <div class="row mb-4">
-                <div class="col-md-8">
-                    <h5>Tracking Number: <strong class="text-primary">@Model.TrackingNumber</strong></h5>
-                    <p class="text-muted">Created On: @Model.CreatedAt.ToString("F")</p>
-                </div>
-                <div class="col-md-4 text-md-end">
-                    <img src="@Model.QrCodePath" alt="QR Code" class="img-thumbnail" style="max-height: 90px;" />
-                </div>
-            </div>
-
-            <form asp-action="Edit" method="post">
-                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
-                <input type="hidden" asp-for="Id" />
-                <input type="hidden" asp-for="TrackingNumber" />
-                <input type="hidden" asp-for="QrCodePath" />
-                <input type="hidden" asp-for="CreatedAt" />
-                <input type="hidden" asp-for="CompanyId" />
-
-                <h5 class="text-secondary border-bottom pb-2 mb-3">Core Details (Read-Only)</h5>
-                <div class="row g-3 mb-4 bg-light p-3 rounded">
-                    <div class="col-md-4">
-                        <label class="fw-bold">Sender:</label>
-                        <input asp-for="SenderName" class="form-control" readonly />
-                    </div>
-                    <div class="col-md-4">
-                        <label class="fw-bold">Receiver:</label>
-                        <input asp-for="ReceiverName" class="form-control" readonly />
-                    </div>
-                    <div class="col-md-4">
-                        <label class="fw-bold">Weight (KG):</label>
-                        <input asp-for="Weight" class="form-control" readonly />
-                    </div>
-                </div>
-
-                <h5 class="text-secondary border-bottom pb-2 mb-3">Logistics Dispatch Operations</h5>
-                <div class="row g-3 mb-4">
-                    <div class="col-md-6">
-                        <label class="form-label fw-bold text-primary">Current Warehouse Location</label>
-                        <select asp-for="WarehouseId" class="form-select" asp-items="ViewBag.WarehouseId">
-                            <option value="">-- In Transit / No Warehouse --</option>
-                        </select>
-                        <span asp-validation-for="WarehouseId" class="text-danger"></span>
-                    </div>
-
-                    <div class="col-md-6">
-                        <label class="form-label fw-bold text-primary">Shipment Lifecycle Status</label>
-                        <select asp-for="Status" class="form-select" asp-items="ViewBag.Status">
-                        </select>
-                        <span asp-validation-for="Status" class="text-danger"></span>
-                    </div>
-                </div>
-
-                <div class="d-flex justify-content-end gap-2">
-                    <a asp-action="Index" class="btn btn-secondary">Back to List</a>
-                    <button type="submit" class="btn btn-success px-4">Save Lifecycle Changes</button>
-                </div>
-            </form>
-        </div>
+<div class="page-header">
+    <div>
+        <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a asp-action="Index">الشحنات</a></li><li class="breadcrumb-item"><a asp-action="Details" asp-route-id="@Model.Id" class="ltr">@Model.TrackingNumber</a></li><li class="breadcrumb-item active">تعديل</li></ol></nav>
+        <h1 class="page-title">تعديل الشحنة وإسنادها</h1>
+        <p class="page-subtitle">
+            <span class="tracking-code">@Model.TrackingNumber</span> · أُنشئت @Model.CreatedAt.ToLocalDisplay() ·
+            الحالة الحالية <partial name="_StatusBadge" model="Model.CurrentStatus" />
+        </p>
     </div>
 </div>
 
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="card" novalidate>
+    <input type="hidden" asp-for="Id" />
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger m-3 mb-0"></div>
+
+    <div class="form-section" style="background:#fafbff">
+        <h2 class="form-section-title"><i class="bi bi-signpost-split"></i> الإسناد وحالة الشحنة</h2>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label asp-for="DriverId" class="form-label"></label>
+                <select asp-for="DriverId" class="form-select" asp-items="ViewBag.Drivers">
+                    <option value="">— غير مسندة —</option>
+                </select>
+                <div class="form-text">إسناد سائق لشحنة في المستودع يغيّر حالتها إلى «تم الإسناد» تلقائياً.</div>
+                <span asp-validation-for="DriverId" class="text-danger small"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Status" class="form-label"></label>
+                <select asp-for="Status" class="form-select" asp-items="statusItems"></select>
+                <span asp-validation-for="Status" class="text-danger small"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="Note" class="form-label"></label>
+                <input asp-for="Note" class="form-control" placeholder="تظهر في سجل حركة الشحنة" />
+                <span asp-validation-for="Note" class="text-danger small"></span>
+            </div>
+        </div>
+    </div>
+
+    <partial name="_FormFields" model="Model" />
+
+    <div class="form-actions">
+        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-light">إلغاء</a>
+        <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2"></i> حفظ التعديلات</button>
+    </div>
+</form>
+
 @section Scripts {
-    @{
-        await Html.RenderPartialAsync("_ValidationScriptsPartial");
-    }
+    <partial name="_ValidationScriptsPartial" />
 }

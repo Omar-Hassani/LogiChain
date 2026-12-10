@@ -1,0 +1,7 @@
+@model Company
+<div class="form-section">
+    <h2 class="form-section-title"><i class="bi bi-buildings"></i> بيانات الشركة</h2>
+    <label asp-for="Name" class="form-label required"></label>
+    <input asp-for="Name" class="form-control" placeholder="مثال: FastRoute Logistics" autofocus />
+    <span asp-validation-for="Name" class="text-danger small"></span>
+</div>

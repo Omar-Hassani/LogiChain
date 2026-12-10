@@ -1,0 +1,60 @@
+@model ChangePasswordViewModel
+@{
+    ViewData["Title"] = "الملف الشخصي";
+    var user = (ApplicationUser)ViewBag.User;
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">الملف الشخصي</h1>
+        <p class="page-subtitle">معلومات حسابك وإعدادات الأمان.</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-body text-center p-4">
+                <span class="avatar mb-3" style="width:72px;height:72px;font-size:1.6rem">@(user.DisplayName.Length > 0 ? user.DisplayName.Substring(0, 1).ToUpperInvariant() : "?")</span>
+                <h2 class="h5 mb-1">@user.DisplayName</h2>
+                <div class="text-muted ltr small mb-2">@user.Email</div>
+                <span class="chip chip-primary">@User.GetRoleLabel()</span>
+            </div>
+            <div class="card-body border-top">
+                <dl class="detail-list">
+                    <dt>الهاتف</dt><dd class="ltr">@(user.PhoneNumber ?? "—")</dd>
+                    <dt>الشركة</dt><dd>@(user.Company?.Name ?? "كل الشركات")</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <form asp-action="Index" method="post" class="card" novalidate>
+            <div class="card-header"><h2 class="card-title"><i class="bi bi-shield-lock"></i> تغيير كلمة المرور</h2></div>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger m-3 mb-0"></div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label asp-for="CurrentPassword" class="form-label"></label>
+                    <input asp-for="CurrentPassword" class="form-control ltr" autocomplete="current-password" />
+                    <span asp-validation-for="CurrentPassword" class="text-danger small"></span>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="NewPassword" class="form-label"></label>
+                    <input asp-for="NewPassword" class="form-control ltr" autocomplete="new-password" />
+                    <div class="form-text">8 أحرف على الأقل وتتضمن رقماً.</div>
+                    <span asp-validation-for="NewPassword" class="text-danger small"></span>
+                </div>
+                <div>
+                    <label asp-for="ConfirmPassword" class="form-label"></label>
+                    <input asp-for="ConfirmPassword" class="form-control ltr" autocomplete="new-password" />
+                    <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2"></i> تحديث كلمة المرور</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

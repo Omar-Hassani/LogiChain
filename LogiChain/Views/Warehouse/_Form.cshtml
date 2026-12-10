@@ -1,0 +1,36 @@
+@model Warehouse
+<div class="form-section">
+    <h2 class="form-section-title"><i class="bi bi-building"></i> بيانات المستودع</h2>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label asp-for="CompanyId" class="form-label required"></label>
+            <select asp-for="CompanyId" class="form-select" asp-items="ViewBag.Companies">
+                <option value="">— اختر الشركة —</option>
+            </select>
+            <span asp-validation-for="CompanyId" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Name" class="form-label required"></label>
+            <input asp-for="Name" class="form-control" placeholder="مثال: مستودع حماة المركزي" />
+            <span asp-validation-for="Name" class="text-danger small"></span>
+        </div>
+        <div class="col-12">
+            <label asp-for="Address" class="form-label required"></label>
+            <input asp-for="Address" class="form-control" placeholder="المدينة، المنطقة، الشارع" />
+            <span asp-validation-for="Address" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="MaxCapacity" class="form-label required"></label>
+            <input asp-for="MaxCapacity" class="form-control" type="number" min="1" step="1" />
+            <div class="form-text">تُحسب الحمولة الحالية تلقائياً من أوزان الشحنات المخزّنة.</div>
+            <span asp-validation-for="MaxCapacity" class="text-danger small"></span>
+        </div>
+        @if (Model.Id > 0)
+        {
+            <div class="col-md-6">
+                <label class="form-label">الحمولة الحالية</label>
+                <input class="form-control" value="@Model.CurrentCapacity.ToString("N2") كغ" readonly />
+            </div>
+        }
+    </div>
+</div>

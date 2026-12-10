@@ -1,44 +1,109 @@
 ﻿@{
-    ViewData["Title"] = "الرئيسية - LogiChain";
+    ViewData["Title"] = "إدارة وتتبع الشحنات";
+    ViewData["FullWidth"] = true;
 }
 
-<div class="hero-section text-center text-white py-5 px-3 rounded-4 shadow-lg my-4">
-    <div class="container py-4">
-        <div class="badge bg-primary-soft text-primary fw-bold mb-3 px-3 py-2 rounded-pill">
-            <i class="bi bi-shield-check me-1"></i> منصة إدارة اللوجستيات والشحنات
-        </div>
+<section class="hero">
+    <div class="container">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-7">
+                <span class="hero-eyebrow"><i class="bi bi-lightning-charge-fill"></i> تتبّع مباشر لحظة بلحظة</span>
+                <h1>إدارة الشحنات وتتبّعها <span class="accent">بدقة وشفافية</span></h1>
+                <p class="lead mb-4">منصة متكاملة لشركات الشحن: تسجيل الشحنات، إدارة المستودعات والسائقين، تتبع حي على الخريطة، وإشعارات تلقائية لعملائك عند كل تحديث.</p>
 
-        <h1 class="display-3 fw-bold mb-3 hero-title">
-            إدارة وتتبع الشحنات <span class="text-gradient">بسهولة وفاعلية</span>
-        </h1>
-
-        <p class="lead mb-4 text-muted mx-auto hero-description">
-            حلول لوجستية متكاملة تتيح لك المتابعة اللحظية عبر SignalR، إدارة المندوبين، وإشعارات تلقائية لضمان وصول شحناتك بأمان وفي الوقت المحدد.
-        </p>
-
-        <div class="d-flex justify-content-center gap-3 mb-5 flex-wrap">
-            <a href="/Shipment/Index" class="btn btn-primary btn-lg rounded-pill px-4 shadow-sm">
-                <i class="bi bi-box-seam me-2"></i> تتبع الشحنات
-            </a>
-            <a href="/Driver/Dashboard" class="btn btn-outline-secondary btn-lg rounded-pill px-4">
-                <i class="bi bi-truck me-2"></i> لوحة السائقين
-            </a>
-        </div>
-
-        <!-- إحصائيات سريعة -->
-        <div class="row g-4 mt-4 pt-4 border-top">
-            <div class="col-md-4">
-                <h3 class="fw-bold mb-1 text-primary">+100K</h3>
-                <p class="text-muted small mb-0">شحنة تم تسليمها</p>
+                <form asp-controller="Shipment" asp-action="Track" method="get" class="track-box" role="search">
+                    <input name="trackingNumber" class="form-control ltr text-start" placeholder="LC-XXXXXXXX" aria-label="رقم التتبع" required maxlength="20" autocomplete="off" />
+                    <button class="btn btn-primary px-4" type="submit"><i class="bi bi-search"></i> تتبّع</button>
+                </form>
+                <p class="small mt-3 mb-0" style="color:#94a3b8">أدخل رقم التتبع الموجود على ملصق الشحنة أو امسح رمز QR.</p>
             </div>
-            <div class="col-md-4">
-                <h3 class="fw-bold mb-1 text-primary">99.9%</h3>
-                <p class="text-muted small mb-0">تحديثات لحظية (Real-time)</p>
-            </div>
-            <div class="col-md-4">
-                <h3 class="fw-bold mb-1 text-primary">24/7</h3>
-                <p class="text-muted small mb-0">دعم وتتبع مستمر</p>
+
+            <div class="col-lg-5 d-none d-lg-block">
+                <div class="hero-card">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="fw-semibold">رحلة الشحنة</span>
+                        <span class="chip chip-success"><span class="live-dot on"></span> مباشر</span>
+                    </div>
+                    <div class="mini-row"><i class="bi bi-file-earmark-plus"></i> تسجيل الشحنة وإصدار رمز QR</div>
+                    <div class="mini-row"><i class="bi bi-building"></i> الاستلام في المستودع</div>
+                    <div class="mini-row"><i class="bi bi-person-check"></i> إسناد الشحنة إلى سائق</div>
+                    <div class="mini-row"><i class="bi bi-truck"></i> تتبع حي على الخريطة</div>
+                    <div class="mini-row"><i class="bi bi-check2-circle"></i> تأكيد التسليم وإشعار العميل</div>
+                </div>
             </div>
         </div>
     </div>
-</div>
+</section>
+
+<section class="features">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-md-6 col-lg-3">
+                <div class="card feature-card">
+                    <div class="stat-icon tone-blue"><i class="bi bi-broadcast"></i></div>
+                    <h3>تتبع لحظي</h3>
+                    <p>موقع الشاحنة يتحدث مباشرة على الخريطة عبر SignalR دون الحاجة لتحديث الصفحة.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="card feature-card">
+                    <div class="stat-icon tone-green"><i class="bi bi-envelope-check"></i></div>
+                    <h3>إشعارات تلقائية</h3>
+                    <p>رسائل بريد للمستلم عند انطلاق الشحنة وتسليمها أو تأخرها.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="card feature-card">
+                    <div class="stat-icon tone-violet"><i class="bi bi-house-gear"></i></div>
+                    <h3>إدارة المستودعات</h3>
+                    <p>متابعة السعة والحمولة الحالية لكل مستودع ومنع تجاوز الطاقة الاستيعابية.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="card feature-card">
+                    <div class="stat-icon tone-orange"><i class="bi bi-alarm"></i></div>
+                    <h3>رصد التأخير</h3>
+                    <p>مراقبة آلية تكشف الشحنات المتأخرة عن موعدها وتنبّه فريق العمليات فوراً.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="text-center mb-5">
+            <h2 class="section-title">كيف يعمل النظام؟</h2>
+            <p class="text-muted">ثلاثة أدوار، سير عمل واحد واضح</p>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="d-flex gap-3">
+                    <div class="stat-icon tone-slate"><i class="bi bi-shield-check"></i></div>
+                    <div>
+                        <h3 class="h6 mb-1">مدير النظام</h3>
+                        <p class="text-muted small mb-0">يدير الشركات والمستودعات وحسابات الموظفين والصلاحيات.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="d-flex gap-3">
+                    <div class="stat-icon tone-blue"><i class="bi bi-headset"></i></div>
+                    <div>
+                        <h3 class="h6 mb-1">موظف العمليات</h3>
+                        <p class="text-muted small mb-0">يسجل الشحنات ويسندها للسائقين ويتابع لوحة المؤشرات.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="d-flex gap-3">
+                    <div class="stat-icon tone-green"><i class="bi bi-truck"></i></div>
+                    <div>
+                        <h3 class="h6 mb-1">السائق</h3>
+                        <p class="text-muted small mb-0">يرى شحناته فقط، يبث موقعه أثناء الرحلة ويؤكد التسليم.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

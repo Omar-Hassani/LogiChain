@@ -1,2 +1,13 @@
 ﻿<script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
 <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
+<script>
+    // Arabic fallback messages for client-side validation
+    $.extend($.validator.messages, {
+        required: "هذا الحقل مطلوب.",
+        email: "صيغة البريد الإلكتروني غير صحيحة.",
+        number: "أدخل رقماً صالحاً.",
+        maxlength: $.validator.format("يجب ألا يتجاوز {0} حرفاً."),
+        minlength: $.validator.format("يجب ألا يقل عن {0} أحرف."),
+        range: $.validator.format("أدخل قيمة بين {0} و {1}.")
+    });
+</script>

@@ -4,34 +4,27 @@ using LogiChain.Models;
 
 namespace LogiChain.Repositories
 {
+    // Scoped: the DbContext lifetime is owned by the DI container, so it is not disposed here.
     public class UnitOfWork : IUnitOfWork
     {
         private readonly ApplicationDbContext _context;
 
-        public IShipmentRepository Shipments { get; private set; }
-        public IGenericRepository<Company> Companies { get; private set; }
-        public IGenericRepository<Warehouse> Warehouses { get; private set; }
-        public IGenericRepository<ShipmentLog> ShipmentLogs { get; private set; }
+        public IShipmentRepository Shipments { get; }
+        public IGenericRepository<Company> Companies { get; }
+        public IGenericRepository<Warehouse> Warehouses { get; }
+        public IGenericRepository<ShipmentLog> ShipmentLogs { get; }
 
         public UnitOfWork(ApplicationDbContext context)
         {
             _context = context;
 
-            // تهيئة المستودعات وتمرير سياق قاعدة البيانات لها
             Shipments = new ShipmentRepository(_context);
             Companies = new GenericRepository<Company>(_context);
             Warehouses = new GenericRepository<Warehouse>(_context);
             ShipmentLogs = new GenericRepository<ShipmentLog>(_context);
         }
 
-        public async Task<int> CompleteAsync()
-        {
-            return await _context.SaveChangesAsync();
-        }
-
-        public void Dispose()
-        {
-            _context.Dispose();
-        }
+        public Task<int> CompleteAsync(CancellationToken cancellationToken = default) =>
+            _context.SaveChangesAsync(cancellationToken);
     }
 }

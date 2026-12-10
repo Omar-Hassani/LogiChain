@@ -1,0 +1,51 @@
+@model UserCreateViewModel
+@{
+    ViewData["Title"] = "مستخدم جديد";
+}
+
+<div class="page-header">
+    <div>
+        <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a asp-action="Index">المستخدمون</a></li><li class="breadcrumb-item active">مستخدم جديد</li></ol></nav>
+        <h1 class="page-title">إنشاء حساب جديد</h1>
+    </div>
+</div>
+
+<div class="row"><div class="col-xl-8">
+    <form asp-action="Create" method="post" class="card" novalidate autocomplete="off">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger m-3 mb-0"></div>
+        <div class="form-section">
+            <h2 class="form-section-title"><i class="bi bi-person-vcard"></i> البيانات الشخصية</h2>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="FullName" class="form-label required"></label>
+                    <input asp-for="FullName" class="form-control" />
+                    <span asp-validation-for="FullName" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="PhoneNumber" class="form-label"></label>
+                    <input asp-for="PhoneNumber" class="form-control ltr text-end" />
+                    <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Email" class="form-label required"></label>
+                    <input asp-for="Email" class="form-control ltr text-end" autocomplete="off" />
+                    <div class="form-text">يُستخدم لتسجيل الدخول.</div>
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Password" class="form-label required"></label>
+                    <input asp-for="Password" class="form-control ltr" autocomplete="new-password" />
+                    <div class="form-text">8 أحرف على الأقل وتتضمن رقماً.</div>
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+            </div>
+        </div>
+        <partial name="_RoleFields" model="(Model.Role, Model.CompanyId)" />
+        <div class="form-actions">
+            <a asp-action="Index" class="btn btn-light">إلغاء</a>
+            <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2"></i> إنشاء الحساب</button>
+        </div>
+    </form>
+</div></div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

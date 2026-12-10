@@ -1,26 +1,51 @@
-﻿using Microsoft.AspNetCore.SignalR;
+﻿using LogiChain.Helpers;
+using LogiChain.Interfaces;
+using LogiChain.Models.Enums;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
 
 namespace LogiChain.Hubs
 {
     public class TrackingHub : Hub
     {
-        // 1. دالة يناديها السائق من هاتفه أو حسابه لإرسال موقعه اللحظي لشحنة معينة
-        public async Task SendLocationUpdate(string trackingNumber, double latitude, double longitude, string status)
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly IShipmentService _shipmentService;
+
+        public TrackingHub(IUnitOfWork unitOfWork, IShipmentService shipmentService)
         {
-            // نقوم ببث الإحداثيات لجميع المتصفحين الذين يراقبون هذه الشحنة حالياً بالوقت الفعلي
-            await Clients.Group(trackingNumber).SendAsync("ReceiveLocationUpdate", latitude, longitude, status);
+            _unitOfWork = unitOfWork;
+            _shipmentService = shipmentService;
         }
 
-        // 2. دالة تجعل العميل ينضم إلى "مجموعة" خاصة برقم تتبعه لكي لا تصل إليه تحديثات شحنات أخرى
+        public static string GroupName(string trackingNumber) => "shipment:" + trackingNumber.Trim().ToUpperInvariant();
+
+        // Public: anyone holding a tracking number can watch it (same as the public Track page)
         public async Task JoinShipmentTracking(string trackingNumber)
         {
-            await Groups.AddToGroupAsync(Context.ConnectionId, trackingNumber);
+            if (string.IsNullOrWhiteSpace(trackingNumber) || trackingNumber.Length > 20) return;
+            await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(trackingNumber));
         }
 
-        // 3. دالة لمغادرة المجموعة عند إغلاق صفحة التتبع
-        public async Task LeaveShipmentTracking(string trackingNumber)
+        public Task LeaveShipmentTracking(string trackingNumber) =>
+            Groups.RemoveFromGroupAsync(Context.ConnectionId, GroupName(trackingNumber));
+
+        // Only the assigned driver (or staff) may report a position, and only for an active shipment
+        [Authorize(Roles = Roles.All)]
+        public async Task SendLocationUpdate(string trackingNumber, double latitude, double longitude)
         {
-            await Groups.RemoveFromGroupAsync(Context.ConnectionId, trackingNumber);
+            var shipment = (await _unitOfWork.Shipments.FindAsync(s => s.TrackingNumber == trackingNumber)).FirstOrDefault();
+            if (shipment == null) throw new HubException("الشحنة غير موجودة.");
+
+            var user = Context.User!;
+            var isStaff = user.IsInRole(Roles.Admin) || user.IsInRole(Roles.Dispatcher);
+            if (!isStaff && shipment.DriverId != user.GetUserId())
+                throw new HubException("هذه الشحنة غير مسندة إليك.");
+
+            if (shipment.Status is not (ShipmentStatus.Dispatched or ShipmentStatus.InTransit or ShipmentStatus.Delayed))
+                throw new HubException("لا يمكن إرسال الموقع إلا لشحنة قيد التوصيل.");
+
+            if (!await _shipmentService.UpdateLocationAsync(shipment, latitude, longitude))
+                throw new HubException("إحداثيات غير صالحة.");
         }
     }
 }

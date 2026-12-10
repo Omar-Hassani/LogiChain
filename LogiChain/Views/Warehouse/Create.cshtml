@@ -1,62 +1,24 @@
-﻿@model LogiChain.Models.Warehouse
-
+﻿@model Warehouse
 @{
-    ViewData["Title"] = "Create Warehouse";
+    ViewData["Title"] = "مستودع جديد";
 }
 
-<div class="container mt-4" style="max-width: 650px;">
-    <div class="card shadow-sm">
-        <div class="card-header bg-success text-white">
-            <h4 class="mb-0"><i class="fas fa-plus-circle me-2"></i>Register New Regional Warehouse</h4>
-        </div>
-        <div class="card-body">
-            <form asp-action="Create" method="post">
-                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
-
-                <div class="mb-3">
-                    <label asp-for="CompanyId" class="form-label fw-bold">Belongs to Logistics Company</label>
-                    <select asp-for="CompanyId" class="form-select" asp-items="ViewBag.CompanyId">
-                        <option value="">-- Select Parent Company --</option>
-                    </select>
-                    <span asp-validation-for="CompanyId" class="text-danger small"></span>
-                </div>
-
-                <div class="mb-3">
-                    <label asp-for="Name" class="form-label fw-bold">Warehouse Node Name</label>
-                    <input asp-for="Name" class="form-control" placeholder="e.g., Central Hama Logistics Hub" />
-                    <span asp-validation-for="Name" class="text-danger small"></span>
-                </div>
-
-                <div class="mb-3">
-                    <label asp-for="Address" class="form-label fw-bold">Physical Address</label>
-                    <input asp-for="Address" class="form-control" placeholder="e.g., Hama - Aleppo Highway, Block B" />
-                    <span asp-validation-for="Address" class="text-danger small"></span>
-                </div>
-
-                <div class="row">
-                    <div class="col-md-6 mb-4">
-                        <label asp-for="MaxCapacity" class="form-label fw-bold">Max Storage Capacity</label>
-                        <input asp-for="MaxCapacity" class="form-control" type="number" />
-                        <span asp-validation-for="MaxCapacity" class="text-danger small"></span>
-                    </div>
-                    <div class="col-md-6 mb-4">
-                        <label asp-for="CurrentCapacity" class="form-label fw-bold">Current Volume Init</label>
-                        <input asp-for="CurrentCapacity" class="form-control" type="number" value="0" />
-                        <span asp-validation-for="CurrentCapacity" class="text-danger small"></span>
-                    </div>
-                </div>
-
-                <div class="d-flex justify-content-between">
-                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
-                    <button type="submit" class="btn btn-success px-4">Deploy Warehouse</button>
-                </div>
-            </form>
-        </div>
+<div class="page-header">
+    <div>
+        <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a asp-action="Index">المستودعات</a></li><li class="breadcrumb-item active">مستودع جديد</li></ol></nav>
+        <h1 class="page-title">إضافة مستودع</h1>
     </div>
 </div>
 
-@section Scripts {
-    @{
-        await Html.RenderPartialAsync("_ValidationScriptsPartial");
-    }
-}
+<div class="row"><div class="col-xl-8">
+    <form asp-action="Create" method="post" class="card" novalidate>
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger m-3 mb-0"></div>
+        <partial name="_Form" model="Model" />
+        <div class="form-actions">
+            <a asp-action="Index" class="btn btn-light">إلغاء</a>
+            <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2"></i> حفظ المستودع</button>
+        </div>
+    </form>
+</div></div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

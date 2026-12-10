@@ -18,36 +18,29 @@ namespace LogiChain.Repositories
 
         public async Task<T?> GetByIdAsync(int id) => await _dbSet.FindAsync(id);
 
-        public async Task<IEnumerable<T>> GetAllAsync() => await _dbSet.ToListAsync();
+        public async Task<IReadOnlyList<T>> GetAllAsync() => await _dbSet.AsNoTracking().ToListAsync();
 
-        public async Task<IEnumerable<T>> FindAsync(Expression<Func<T, bool>> predicate, string[]? includes = null)
+        public async Task<IReadOnlyList<T>> FindAsync(Expression<Func<T, bool>> predicate, string[]? includes = null)
         {
             IQueryable<T> query = _dbSet;
 
             if (includes != null)
             {
                 foreach (var include in includes)
-                {
                     query = query.Include(include);
-                }
             }
 
             return await query.Where(predicate).ToListAsync();
         }
+
+        public Task<bool> AnyAsync(Expression<Func<T, bool>> predicate) => _dbSet.AnyAsync(predicate);
+
+        public IQueryable<T> Query() => _dbSet;
 
         public async Task AddAsync(T entity) => await _dbSet.AddAsync(entity);
 
         public void Update(T entity) => _dbSet.Update(entity);
 
         public void Delete(T entity) => _dbSet.Remove(entity);
-
-        public void Detach(T entity)
-        {
-            var entry = _context.Entry(entity);
-            if (entry != null)
-            {
-                entry.State = EntityState.Detached;
-            }
-        }
     }
 }

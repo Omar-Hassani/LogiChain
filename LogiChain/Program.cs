@@ -1,4 +1,7 @@
-﻿using LogiChain.Data;
+﻿using System.Text.Encodings.Web;
+using System.Text.Unicode;
+using System.Threading.RateLimiting;
+using LogiChain.Data;
 using LogiChain.Hubs;
 using LogiChain.Interfaces;
 using LogiChain.Models;
@@ -9,43 +12,78 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(connectionString));
+// ---------- Database ----------
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
-// ✅ التعديل: إضافة .AddDefaultUI() لضمان ظهور صفحات الدخول والتسجيل الافتراضية
-builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options => {
-    options.Password.RequireDigit = false;
-    options.Password.RequiredLength = 6;
+// ---------- Identity ----------
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+{
+    options.Password.RequiredLength = 8;
+    options.Password.RequireDigit = true;
     options.Password.RequireNonAlphanumeric = false;
     options.Password.RequireUppercase = false;
     options.Password.RequireLowercase = false;
 
+    options.Lockout.MaxFailedAccessAttempts = 5;
+    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
+
+    options.User.RequireUniqueEmail = true;
+    options.Stores.MaxLengthForKeys = 128; // matches the existing Identity schema
     options.SignIn.RequireConfirmedAccount = false;
 })
 .AddEntityFrameworkStores<ApplicationDbContext>()
 .AddDefaultTokenProviders()
-.AddDefaultUI(); // 🔥 أضف هذا السطر هنا يا هندسة
+.AddDefaultUI()
+.AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>();
 
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/Identity/Account/Login";
+    options.AccessDeniedPath = "/Identity/Account/AccessDenied";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    options.SlidingExpiration = true;
+    options.ExpireTimeSpan = TimeSpan.FromHours(10);
+});
+
+// Role / company changes made by an admin reach signed-in users within a minute
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
+
+// ---------- MVC / SignalR ----------
+// Emit Arabic text as-is instead of &#x...; entities (smaller, readable HTML)
+builder.Services.Configure<Microsoft.Extensions.WebEncoders.WebEncoderOptions>(o =>
+    o.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.All));
 builder.Services.AddControllersWithViews();
-
-// 🔥 حل المشكلة: تفعيل خدمات الـ Razor Pages المطلوبة لواجهات الـ Identity
 builder.Services.AddRazorPages();
+builder.Services.AddSignalR();
+builder.Services.AddMemoryCache();
+builder.Services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>();
 
+// Public tracking is rate-limited to make guessing tracking numbers impractical
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("tracking", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+});
+
+// ---------- Application services ----------
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
-
-builder.Services.AddSignalR(); // تفعيل خدمات السيجنال آر
-
-builder.Services.AddHostedService<ShipmentMonitorService>();
-
-// تسجيل خدمة إرسال البريد الإلكتروني
+builder.Services.AddScoped<IShipmentService, ShipmentService>();
+builder.Services.AddSingleton<IQrCodeService, QrCodeService>();
 builder.Services.AddTransient<IEmailSenderService, EmailSenderService>();
+builder.Services.AddSingleton<EmailQueue>();
+builder.Services.AddSingleton<IEmailQueue>(sp => sp.GetRequiredService<EmailQueue>());
+builder.Services.AddHostedService<EmailBackgroundService>();
+builder.Services.AddHostedService<ShipmentMonitorService>();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// ---------- HTTP pipeline ----------
 if (app.Environment.IsDevelopment())
 {
     app.UseMigrationsEndPoint();
@@ -56,12 +94,29 @@ else
     app.UseHsts();
 }
 
+app.UseStatusCodePagesWithReExecute("/Home/Status/{0}");
 app.UseHttpsRedirection();
+
+app.Use(async (context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["X-Frame-Options"] = "DENY";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+
+    // Accounts are created by administrators only
+    if (context.Request.Path.StartsWithSegments("/Identity/Account/Register"))
+    {
+        context.Response.Redirect("/Identity/Account/Login");
+        return;
+    }
+    await next();
+});
+
 app.UseStaticFiles();
-
 app.UseRouting();
+app.UseRateLimiter();
 
-// 🔥 خطوة أمنية حرجة جداً: يجب التحقق من الهوية أولاً ثم الصلاحيات بالترتيب الصحيح!
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -69,50 +124,20 @@ app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
 app.MapRazorPages();
+app.MapHub<TrackingHub>("/trackingHub");
+app.MapHealthChecks("/health");
 
-app.MapHub<TrackingHub>("/trackingHub"); // تحديد الرابط الخاص بالاتصال اللحظي
-
-
-// 💡 كود مؤقت لحقن بيانات تجريبية للفحص (Data Seeding)
+// ---------- Migrations & seed data ----------
 using (var scope = app.Services.CreateScope())
 {
-    var context = scope.ServiceProvider.GetRequiredService<LogiChain.Data.ApplicationDbContext>();
-
-    // التأكد من أن قاعدة البيانات تحتوي على شركة واحدة على الأقل
-    if (!context.Companies.Any())
-    {
-        var testCompany = new LogiChain.Models.Company { Name = "FastRoute Logistics" };
-        context.Companies.Add(testCompany);
-        context.SaveChanges();
-
-        // إضافة مستودع تابع لهذه الشركة
-        if (!context.Warehouses.Any())
-        {
-            context.Warehouses.Add(new LogiChain.Models.Warehouse
-            {
-                Name = "Main Hama Warehouse",
-                Address = "Hama - Aleppo Highway",
-                MaxCapacity = 1000,
-                CurrentCapacity = 0,
-                CompanyId = testCompany.Id
-            });
-            context.SaveChanges();
-        }
-    }
-}
-
-// تشغيل الـ Database Seeding للأدوار والمستخدمين
-using (var scope = app.Services.CreateScope())
-{
-    var services = scope.ServiceProvider;
     try
     {
-        await LogiChain.Data.DataSeeder.SeedRolesAndUsersAsync(services);
+        await DataSeeder.SeedAsync(scope.ServiceProvider);
     }
     catch (Exception ex)
     {
-        var logger = services.GetRequiredService<ILogger<Program>>();
-        logger.LogError(ex, "An error occurred while seeding the database roles.");
+        app.Logger.LogError(ex, "An error occurred while migrating or seeding the database.");
+        throw;
     }
 }
 

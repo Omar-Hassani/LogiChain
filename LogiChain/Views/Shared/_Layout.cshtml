@@ -1,48 +1,181 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+﻿@using LogiChain.Helpers
+@inject SignInManager<ApplicationUser> SignInManager
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var signedIn = SignInManager.IsSignedIn(User);
+    var isStaff = User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Dispatcher);
+    var isAdmin = User.IsInRole(Roles.Admin);
+    var isDriver = User.IsInRole(Roles.Driver);
+    var useAppShell = signedIn && (isStaff || isDriver) && ViewData["PublicLayout"] as bool? != true;
+    var displayName = User.GetDisplayName();
+    var initial = string.IsNullOrEmpty(displayName) ? "?" : displayName.Substring(0, 1).ToUpperInvariant();
+
+    string Active(string c, string? a = null) =>
+        string.Equals(controller, c, StringComparison.OrdinalIgnoreCase) &&
+        (a == null || string.Equals(action, a, StringComparison.OrdinalIgnoreCase)) ? "active" : "";
+}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - LogiChain</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <meta name="theme-color" content="#0b1324" />
+    <title>@ViewData["Title"] | LogiChain</title>
+    <link rel="icon" href="~/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.rtl.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    @await RenderSectionAsync("Styles", required: false)
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/LogiChain.styles.css" asp-append-version="true" />
 </head>
 <body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">LogiChain</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
+@if (useAppShell)
+{
+    <div class="app-shell">
+        <aside class="sidebar" id="sidebar" aria-label="القائمة الرئيسية">
+            <a class="sidebar-brand" asp-controller="Home" asp-action="Index">
+                <span class="brand-mark"><i class="bi bi-box-seam-fill"></i></span>
+                <span class="brand-name">LogiChain<small>منصة إدارة الشحنات</small></span>
+            </a>
+
+            <nav class="sidebar-nav">
+                @if (isStaff)
+                {
+                    <div class="nav-section">العمليات</div>
+                    <a class="sidebar-link @Active("Dashboard")" asp-controller="Dashboard" asp-action="Index"><i class="bi bi-grid-1x2"></i> لوحة التحكم</a>
+                    <a class="sidebar-link @(Active("Shipment") != "" && action != "Create" && action != "Track" ? "active" : "")" asp-controller="Shipment" asp-action="Index"><i class="bi bi-box-seam"></i> الشحنات</a>
+                    <a class="sidebar-link @Active("Shipment", "Create")" asp-controller="Shipment" asp-action="Create"><i class="bi bi-plus-square"></i> شحنة جديدة</a>
+                }
+                @if (isDriver)
+                {
+                    <div class="nav-section">السائق</div>
+                    <a class="sidebar-link @Active("Driver")" asp-controller="Driver" asp-action="Index"><i class="bi bi-truck"></i> شحناتي</a>
+                }
+                <a class="sidebar-link @Active("Shipment", "Track")" asp-controller="Shipment" asp-action="Track"><i class="bi bi-geo-alt"></i> تتبع شحنة</a>
+
+                @if (isAdmin)
+                {
+                    <div class="nav-section">الإدارة</div>
+                    <a class="sidebar-link @Active("Company")" asp-controller="Company" asp-action="Index"><i class="bi bi-buildings"></i> الشركات</a>
+                    <a class="sidebar-link @Active("Warehouse")" asp-controller="Warehouse" asp-action="Index"><i class="bi bi-house-gear"></i> المستودعات</a>
+                    <a class="sidebar-link @Active("Users")" asp-controller="Users" asp-action="Index"><i class="bi bi-people"></i> المستخدمون</a>
+                }
+            </nav>
+
+            <div class="sidebar-footer">
+                <a class="sidebar-user" asp-controller="Profile" asp-action="Index">
+                    <span class="avatar">@initial</span>
+                    <span class="meta">
+                        <span class="name">@displayName</span>
+                        <small>@User.GetRoleLabel()</small>
+                    </span>
+                </a>
+            </div>
+        </aside>
+        <div class="sidebar-backdrop" data-sidebar-close></div>
+
+        <div class="app-main">
+            <header class="topbar">
+                <button class="btn btn-light btn-icon d-lg-none" type="button" data-sidebar-toggle aria-label="فتح القائمة">
+                    <i class="bi bi-list fs-5"></i>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Shipment" asp-action="Index">Shipment</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Company" asp-action="index">Company</a>
-                        </li> <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Warehouse" asp-action="index">Warehouse</a>
-                    </ul>
-                    <partial name="_LoginPartial" />
+
+                <form class="topbar-search d-none d-md-block" asp-controller="Shipment" asp-action="@(isStaff ? "Index" : "Track")" method="get" role="search">
+                    <div class="input-icon">
+                        <i class="bi bi-search"></i>
+                        <input class="form-control" name="@(isStaff ? "search" : "trackingNumber")" placeholder="@(isStaff ? "ابحث برقم التتبع أو اسم العميل…" : "أدخل رقم التتبع…")" aria-label="بحث" />
+                    </div>
+                </form>
+
+                <div class="ms-auto d-flex align-items-center gap-2">
+                    @if (isStaff)
+                    {
+                        <a asp-controller="Shipment" asp-action="Create" class="btn btn-primary btn-sm d-none d-sm-inline-flex"><i class="bi bi-plus-lg"></i> شحنة جديدة</a>
+                    }
+                    <div class="dropdown">
+                        <button class="btn btn-light btn-sm dropdown-toggle d-flex align-items-center gap-2" data-bs-toggle="dropdown" aria-expanded="false">
+                            <span class="avatar avatar-sm">@initial</span>
+                            <span class="d-none d-sm-inline">@displayName</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                            <li><h6 class="dropdown-header">@User.Identity?.Name</h6></li>
+                            <li><a class="dropdown-item" asp-controller="Profile" asp-action="Index"><i class="bi bi-person-gear me-2"></i>الملف الشخصي</a></li>
+                            <li><hr class="dropdown-divider" /></li>
+                            <li>
+                                <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })" method="post">
+                                    <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-left me-2"></i>تسجيل الخروج</button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+
+            <main class="content" role="main">
+                <partial name="_Alerts" />
+                @RenderBody()
+            </main>
+
+            <footer class="app-footer">© @DateTime.Now.Year LogiChain · جميع الحقوق محفوظة</footer>
+        </div>
+    </div>
+}
+else
+{
+    <nav class="navbar navbar-expand-md public-nav">
+        <div class="container">
+            <a class="navbar-brand" asp-controller="Home" asp-action="Index">
+                <span class="brand-mark"><i class="bi bi-box-seam-fill"></i></span> LogiChain
+            </a>
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#publicNav" aria-controls="publicNav" aria-expanded="false" aria-label="القائمة">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="publicNav">
+                <ul class="navbar-nav me-auto gap-md-2">
+                    <li class="nav-item"><a class="nav-link @Active("Home", "Index")" asp-controller="Home" asp-action="Index">الرئيسية</a></li>
+                    <li class="nav-item"><a class="nav-link @Active("Shipment", "Track")" asp-controller="Shipment" asp-action="Track">تتبع شحنة</a></li>
+                </ul>
+                <div class="d-flex gap-2 mt-3 mt-md-0">
+                    @if (signedIn)
+                    {
+                        <form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })" method="post">
+                            <button type="submit" class="btn btn-light btn-sm">تسجيل الخروج</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a class="btn btn-primary btn-sm" asp-area="Identity" asp-page="/Account/Login"><i class="bi bi-box-arrow-in-left"></i> دخول الموظفين</a>
+                    }
                 </div>
             </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
+        </div>
+    </nav>
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - LogiChain - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+    <main role="main">
+        @if (ViewData["FullWidth"] as bool? == true)
+        {
+            @RenderBody()
+        }
+        else
+        {
+            <div class="container py-4 py-lg-5">
+                <partial name="_Alerts" />
+                @RenderBody()
+            </div>
+        }
+    </main>
+
+    <footer class="public-footer">
+        <div class="container d-flex flex-wrap justify-content-between gap-2">
+            <span>© @DateTime.Now.Year LogiChain · منصة إدارة وتتبع الشحنات</span>
+            <a asp-controller="Home" asp-action="Privacy" class="text-muted">سياسة الخصوصية</a>
         </div>
     </footer>
+}
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>

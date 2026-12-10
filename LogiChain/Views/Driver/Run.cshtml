@@ -1,0 +1,204 @@
+@model Shipment
+@{
+    ViewData["Title"] = "رحلة التوصيل " + Model.TrackingNumber;
+    var canBroadcast = Model.Status is ShipmentStatus.Dispatched or ShipmentStatus.InTransit or ShipmentStatus.Delayed;
+    var isDriver = User.IsInRole(Roles.Driver);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+}
+
+<div class="page-header">
+    <div>
+        <nav aria-label="breadcrumb"><ol class="breadcrumb">
+            @if (isDriver)
+            {
+                <li class="breadcrumb-item"><a asp-action="Index">شحناتي</a></li>
+            }
+            else
+            {
+                <li class="breadcrumb-item"><a asp-controller="Shipment" asp-action="Details" asp-route-id="@Model.Id">تفاصيل الشحنة</a></li>
+            }
+            <li class="breadcrumb-item active ltr">@Model.TrackingNumber</li>
+        </ol></nav>
+        <h1 class="page-title d-flex align-items-center gap-3 flex-wrap">
+            لوحة رحلة التوصيل
+            <partial name="_StatusBadge" model="Model.Status" />
+        </h1>
+        <p class="page-subtitle"><span class="tracking-code">@Model.TrackingNumber</span> · @Model.Weight.ToString("N1") كغ</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card mb-4">
+            <div class="card-header"><h2 class="card-title"><i class="bi bi-geo"></i> وجهة التسليم</h2></div>
+            <div class="card-body">
+                <div class="cell-title fs-5 mb-1">@Model.ReceiverName</div>
+                <div class="mb-3">@(Model.DestinationAddress ?? "—")</div>
+                <div class="d-flex flex-wrap gap-2">
+                    @if (!string.IsNullOrEmpty(Model.ReceiverPhone))
+                    {
+                        <a href="tel:@Model.ReceiverPhone" class="btn btn-soft btn-sm"><i class="bi bi-telephone"></i> اتصال بالمستلم</a>
+                    }
+                    @if (!string.IsNullOrEmpty(Model.DestinationAddress))
+                    {
+                        <a href="https://www.openstreetmap.org/search?query=@Uri.EscapeDataString(Model.DestinationAddress)" target="_blank" rel="noopener" class="btn btn-light btn-sm"><i class="bi bi-map"></i> فتح في الخريطة</a>
+                    }
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.Description))
+                {
+                    <div class="cell-sub mt-3"><strong>المحتوى:</strong> @Model.Description</div>
+                }
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header"><h2 class="card-title"><i class="bi bi-flag"></i> تحديث الحالة</h2></div>
+            <div class="card-body d-grid gap-2">
+                @if (Model.Status == ShipmentStatus.Dispatched)
+                {
+                    <form asp-action="UpdateStatus" method="post" class="d-grid">
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <button name="status" value="@ShipmentStatus.InTransit" class="btn btn-primary btn-lg"><i class="bi bi-play-fill"></i> بدء رحلة التوصيل</button>
+                    </form>
+                }
+                else if (Model.Status is ShipmentStatus.InTransit or ShipmentStatus.Delayed)
+                {
+                    <form asp-action="UpdateStatus" method="post" class="d-grid gap-2" data-confirm="تأكيد تسليم الشحنة للمستلم؟">
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <input name="note" class="form-control" placeholder="ملاحظة التسليم (اختياري) مثل: استلمها أحد أفراد الأسرة" maxlength="300" />
+                        <button name="status" value="@ShipmentStatus.Delivered" class="btn btn-success btn-lg"><i class="bi bi-check2-circle"></i> تأكيد التسليم</button>
+                    </form>
+                    @if (Model.Status == ShipmentStatus.InTransit)
+                    {
+                        <form asp-action="UpdateStatus" method="post" class="d-grid">
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <button name="status" value="@ShipmentStatus.Delayed" class="btn btn-soft-danger"><i class="bi bi-exclamation-triangle"></i> الإبلاغ عن تأخير</button>
+                        </form>
+                    }
+                }
+                else
+                {
+                    <p class="text-muted mb-0">لا توجد إجراءات متاحة لهذه الحالة.</p>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h2 class="card-title"><i class="bi bi-clock-history"></i> سجل الحركة</h2></div>
+            <div class="card-body" style="max-height:340px;overflow-y:auto">
+                <partial name="_Timeline" model="Model.ShipmentLogs" />
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card mb-4">
+            <div class="card-header flex-wrap">
+                <h2 class="card-title"><i class="bi bi-broadcast"></i> بث الموقع المباشر</h2>
+                <div class="d-flex gap-2">
+                    <button id="btnGps" class="btn btn-primary btn-sm" @(canBroadcast ? "" : "disabled")><i class="bi bi-crosshair"></i> موقعي الحقيقي (GPS)</button>
+                    <button id="btnSim" class="btn btn-light btn-sm" @(canBroadcast ? "" : "disabled")><i class="bi bi-signpost-2"></i> محاكاة مسار</button>
+                    <button id="btnStop" class="btn btn-soft-danger btn-sm" disabled><i class="bi bi-stop-fill"></i> إيقاف</button>
+                </div>
+            </div>
+            <div class="map-wrap" style="border-radius:0">
+                <div id="map" style="height:360px"></div>
+                <div class="map-overlay"><span class="live-dot" id="liveDot"></span> <span id="liveText">غير متصل</span></div>
+            </div>
+            <div class="card-body">
+                @if (!canBroadcast)
+                {
+                    <p class="text-muted small mb-2"><i class="bi bi-info-circle"></i> بث الموقع متاح فقط للشحنات المسندة أو قيد التوصيل.</p>
+                }
+                <div class="console" id="console"><div class="muted">[system] جاهز لبث الموقع…</div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/leaflet/leaflet.js"></script>
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script>
+        (function () {
+            const trackingNumber = @Json.Serialize(Model.TrackingNumber);
+            const start = @Json.Serialize(Model.LastLatitude.HasValue ? new[] { Model.LastLatitude.Value, Model.LastLongitude!.Value } : new[] { 35.1318, 36.7578 });
+
+            const consoleEl = document.getElementById("console");
+            const log = (msg) => {
+                const line = document.createElement("div");
+                line.textContent = "[" + new Date().toLocaleTimeString("en-GB") + "] " + msg;
+                consoleEl.append(line);
+                consoleEl.scrollTop = consoleEl.scrollHeight;
+            };
+            const liveDot = document.getElementById("liveDot");
+            const liveText = document.getElementById("liveText");
+            const btnGps = document.getElementById("btnGps"), btnSim = document.getElementById("btnSim"), btnStop = document.getElementById("btnStop");
+
+            const map = L.map("map").setView(start, 14);
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+            const icon = L.divIcon({ className: "", html: '<div class="truck-marker"><i class="bi bi-truck"></i></div>', iconSize: [40, 40], iconAnchor: [20, 20] });
+            const marker = L.marker(start, { icon: icon }).addTo(map);
+            const path = L.polyline([start], { color: "#1d4ed8", weight: 4, opacity: .6 }).addTo(map);
+
+            const connection = new signalR.HubConnectionBuilder().withUrl("/trackingHub").withAutomaticReconnect().build();
+            connection.onreconnecting(() => { liveDot.classList.remove("on"); liveText.textContent = "إعادة الاتصال…"; });
+            connection.onreconnected(() => { liveDot.classList.add("on"); liveText.textContent = "متصل"; });
+            connection.start()
+                .then(() => { liveDot.classList.add("on"); liveText.textContent = "متصل"; log("Connected to tracking server."); })
+                .catch(err => log("Connection failed: " + err));
+
+            function send(lat, lng, label) {
+                return connection.invoke("SendLocationUpdate", trackingNumber, lat, lng)
+                    .then(() => {
+                        const pos = [lat, lng];
+                        marker.setLatLng(pos); path.addLatLng(pos); map.panTo(pos);
+                        log("Sent " + lat.toFixed(5) + ", " + lng.toFixed(5) + (label ? " — " + label : ""));
+                    })
+                    .catch(err => { log("Error: " + (err && err.message ? err.message.replace(/^.*HubException: /, "") : err)); stop(); });
+            }
+
+            let watchId = null, simTimer = null;
+            function running(on) { btnGps.disabled = on; btnSim.disabled = on; btnStop.disabled = !on; }
+            function stop() {
+                if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+                if (simTimer !== null) { clearInterval(simTimer); simTimer = null; }
+                running(false);
+            }
+
+            btnGps.addEventListener("click", function () {
+                if (!navigator.geolocation) { log("GPS is not supported by this browser."); return; }
+                running(true);
+                log("Waiting for GPS fix…");
+                let last = 0;
+                watchId = navigator.geolocation.watchPosition(function (p) {
+                    const now = Date.now();
+                    if (now - last < 5000) return; // throttle: one update every 5s
+                    last = now;
+                    send(p.coords.latitude, p.coords.longitude, "GPS ±" + Math.round(p.coords.accuracy) + "m");
+                }, function (err) { log("GPS error: " + err.message); stop(); }, { enableHighAccuracy: true, maximumAge: 5000 });
+            });
+
+            // Demo route that starts at the last known position
+            btnSim.addEventListener("click", function () {
+                running(true);
+                const base = marker.getLatLng();
+                const route = [[0, 0], [.0017, .0017], [.0042, .0042], [.0074, .0087], [.0102, .0132], [.0125, .0170]]
+                    .map(d => [base.lat + d[0], base.lng + d[1]]);
+                let i = 0;
+                log("Simulation started (" + route.length + " points, every 3s).");
+                simTimer = setInterval(function () {
+                    if (i >= route.length) { log("Simulation finished. Confirm delivery when handed over."); stop(); return; }
+                    send(route[i][0], route[i][1], "point " + (i + 1) + "/" + route.length);
+                    i++;
+                }, 3000);
+            });
+
+            btnStop.addEventListener("click", function () { stop(); log("Broadcast stopped."); });
+            window.addEventListener("beforeunload", stop);
+        })();
+    </script>
+}

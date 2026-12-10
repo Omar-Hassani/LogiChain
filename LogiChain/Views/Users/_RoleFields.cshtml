@@ -1,0 +1,31 @@
+@model (string Role, int? CompanyId)
+<div class="form-section">
+    <h2 class="form-section-title"><i class="bi bi-shield-lock"></i> الدور والصلاحيات</h2>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label for="Role" class="form-label required">الدور</label>
+            <select id="Role" name="Role" class="form-select" asp-items="ViewBag.Roles"></select>
+            @Html.ValidationMessage("Role", null, new { @class = "text-danger small" })
+            <ul class="form-text ps-3 mt-2 mb-0">
+                <li><strong>مدير النظام:</strong> صلاحيات كاملة على جميع الشركات.</li>
+                <li><strong>موظف عمليات:</strong> إدارة شحنات شركته وإسنادها.</li>
+                <li><strong>سائق:</strong> يرى شحناته فقط ويحدّث حالتها.</li>
+            </ul>
+        </div>
+        <div class="col-md-6" id="companyField">
+            <label for="CompanyId" class="form-label">الشركة</label>
+            <select id="CompanyId" name="CompanyId" class="form-select" asp-items="ViewBag.Companies">
+                <option value="">— كل الشركات —</option>
+            </select>
+            <div class="form-text">موظف العمليات المرتبط بشركة يرى شحناتها فقط. السائق يجب ربطه بشركة.</div>
+            @Html.ValidationMessage("CompanyId", null, new { @class = "text-danger small" })
+        </div>
+    </div>
+</div>
+<script>
+    (function () {
+        const role = document.getElementById("Role"), field = document.getElementById("companyField");
+        const sync = () => field.classList.toggle("d-none", role.value === "Admin");
+        role.addEventListener("change", sync); sync();
+    })();
+</script>

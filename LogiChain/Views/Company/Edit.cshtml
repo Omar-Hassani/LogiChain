@@ -1,36 +1,39 @@
-﻿@model LogiChain.Models.Company
-
+﻿@model Company
 @{
-    ViewData["Title"] = "Edit Company";
+    ViewData["Title"] = "تعديل الشركة";
 }
 
-<div class="container mt-4" style="max-width: 600px;">
-    <div class="card shadow-sm border-secondary">
-        <div class="card-header bg-secondary text-white">
-            <h4 class="mb-0"><i class="fas fa-edit me-2"></i>Modify Company Records</h4>
-        </div>
-        <div class="card-body">
-            <form asp-action="Edit" method="post">
-                <input type="hidden" asp-for="Id" />
-                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+<div class="page-header">
+    <div>
+        <nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a asp-action="Index">الشركات</a></li><li class="breadcrumb-item active">تعديل</li></ol></nav>
+        <h1 class="page-title">تعديل بيانات الشركة</h1>
+    </div>
+</div>
 
-                <div class="form-group mb-4">
-                    <label asp-for="Name" class="form-label fw-bold">Company Name</label>
-                    <input asp-for="Name" class="form-control" />
-                    <span asp-validation-for="Name" class="text-danger small"></span>
-                </div>
-
-                <div class="d-flex justify-content-between">
-                    <a asp-action="Index" class="btn btn-outline-secondary">Back to List</a>
-                    <button type="submit" class="btn btn-primary px-4">Update Records</button>
-                </div>
-            </form>
+<div class="row g-4">
+    <div class="col-lg-7">
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="card" novalidate>
+            <input type="hidden" asp-for="Id" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger m-3 mb-0"></div>
+            <partial name="_Form" model="Model" />
+            <div class="form-actions">
+                <a asp-action="Index" class="btn btn-light">إلغاء</a>
+                <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2"></i> حفظ التعديلات</button>
+            </div>
+        </form>
+    </div>
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header"><h2 class="card-title"><i class="bi bi-key"></i> بيانات التكامل</h2></div>
+            <div class="card-body">
+                <dl class="detail-list">
+                    <dt>تاريخ الإضافة</dt><dd>@Model.CreatedAt.ToLocalDisplay()</dd>
+                    <dt>مفتاح API</dt><dd><code class="ltr small text-break">@Model.ApiKey</code></dd>
+                </dl>
+                <p class="cell-sub mt-3 mb-0">يُستخدم المفتاح لربط أنظمة الشركة بـ LogiChain مستقبلاً. لا تشاركه علناً.</p>
+            </div>
         </div>
     </div>
 </div>
 
-@section Scripts {
-    @{
-        await Html.RenderPartialAsync("_ValidationScriptsPartial");
-    }
-}
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

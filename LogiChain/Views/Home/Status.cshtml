@@ -1,0 +1,22 @@
+@model int
+@{
+    var (title, text, icon) = Model switch
+    {
+        404 => ("الصفحة غير موجودة", "الرابط الذي طلبته غير موجود أو تم نقله، أو أنك لا تملك صلاحية الوصول إليه.", "bi-signpost-split"),
+        403 => ("غير مصرح لك", "لا تملك الصلاحيات اللازمة لعرض هذه الصفحة.", "bi-shield-lock"),
+        429 => ("طلبات كثيرة", "أرسلت عدداً كبيراً من الطلبات خلال وقت قصير. انتظر دقيقة ثم حاول مجدداً.", "bi-hourglass-split"),
+        400 => ("طلب غير صالح", "تعذر فهم الطلب المرسل.", "bi-exclamation-diamond"),
+        _ => ("حدث خطأ", "تعذر إكمال الطلب.", "bi-exclamation-triangle")
+    };
+    ViewData["Title"] = title;
+}
+
+<div class="card">
+    <div class="empty-state">
+        <div class="empty-icon"><i class="bi @icon"></i></div>
+        <div class="display-6 fw-bold text-muted mb-2 ltr">@Model</div>
+        <h3>@title</h3>
+        <p>@text</p>
+        <a asp-controller="Home" asp-action="Index" class="btn btn-primary mt-2"><i class="bi bi-house"></i> العودة للرئيسية</a>
+    </div>
+</div>

@@ -1,0 +1,246 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "لوحة التحكم";
+    var maxTrend = Math.Max(1, Model.Trend.Any() ? Model.Trend.Max(t => t.Count) : 1);
+    var total = Math.Max(1, Model.TotalShipments);
+    var hour = DateTime.Now.Hour;
+    var greeting = hour < 12 ? "صباح الخير" : "مساء الخير";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">@greeting، @User.GetDisplayName()</h1>
+        <p class="page-subtitle">نظرة عامة على عمليات الشحن اليوم · @DateTime.Now.ToString("dddd، d MMMM yyyy", new System.Globalization.CultureInfo("ar-SY"))</p>
+    </div>
+    <div class="page-actions">
+        <a asp-controller="Shipment" asp-action="Index" class="btn btn-light"><i class="bi bi-list-ul"></i> كل الشحنات</a>
+        <a asp-controller="Shipment" asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> شحنة جديدة</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card">
+            <div>
+                <div class="stat-label">الشحنات النشطة</div>
+                <div class="stat-value">@Model.ActiveShipments.ToString("N0")</div>
+                <div class="stat-meta">@Model.TotalWeightActive.ToString("N0") كغ قيد المعالجة</div>
+            </div>
+            <div class="stat-icon tone-blue"><i class="bi bi-box-seam"></i></div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card">
+            <div>
+                <div class="stat-label">قيد التوصيل الآن</div>
+                <div class="stat-value">@Model.Count(ShipmentStatus.InTransit).ToString("N0")</div>
+                <div class="stat-meta">@Model.Count(ShipmentStatus.Dispatched) بانتظار الانطلاق</div>
+            </div>
+            <div class="stat-icon tone-violet"><i class="bi bi-truck"></i></div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card">
+            <div>
+                <div class="stat-label">سُلّمت هذا الأسبوع</div>
+                <div class="stat-value">@Model.DeliveredThisWeek.ToString("N0")</div>
+                <div class="stat-meta">
+                    @if (Model.OnTimeRate.HasValue)
+                    {
+                        <span>نسبة الالتزام بالموعد <strong class="text-success">@Model.OnTimeRate%</strong></span>
+                    }
+                    else
+                    {
+                        <span>@Model.CreatedToday شحنة جديدة اليوم</span>
+                    }
+                </div>
+            </div>
+            <div class="stat-icon tone-green"><i class="bi bi-check2-circle"></i></div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card stat-card">
+            <div>
+                <div class="stat-label">شحنات متأخرة</div>
+                <div class="stat-value @(Model.Count(ShipmentStatus.Delayed) > 0 ? "text-danger" : "")">@Model.Count(ShipmentStatus.Delayed).ToString("N0")</div>
+                <div class="stat-meta">تحتاج إلى متابعة</div>
+            </div>
+            <div class="stat-icon tone-orange"><i class="bi bi-exclamation-triangle"></i></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-xl-8">
+        <div class="card h-100">
+            <div class="card-header">
+                <h2 class="card-title"><i class="bi bi-bar-chart"></i> الشحنات المسجلة · آخر 14 يوماً</h2>
+                <span class="chip">@Model.Trend.Sum(t => t.Count) شحنة</span>
+            </div>
+            <div class="card-body">
+                <div class="trend" role="img" aria-label="عدد الشحنات المسجلة يومياً">
+                    @foreach (var day in Model.Trend)
+                    {
+                        var h = (int)Math.Round(day.Count * 100.0 / maxTrend);
+                        <div class="bar @(day.Day == DateTime.Today ? "today" : "")" title="@day.Day.ToString("yyyy/MM/dd"): @day.Count">
+                            <small>@(day.Count > 0 ? day.Count.ToString() : "")</small>
+                            <span class="fill" style="height:@(Math.Max(2, h))%"></span>
+                            <small>@day.Day.ToString("dd/MM")</small>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <h2 class="card-title"><i class="bi bi-pie-chart"></i> توزيع الحالات</h2>
+            </div>
+            <div class="card-body">
+                @if (Model.TotalShipments == 0)
+                {
+                    <p class="text-muted mb-0">لا توجد شحنات بعد.</p>
+                }
+                else
+                {
+                    <div class="dist-bar">
+                        @foreach (var s in StatusUi.All.Where(s => Model.Count(s) > 0))
+                        {
+                            <span class="st-@s.CssKey()" style="width:@(Model.Count(s) * 100.0 / total)%" title="@s.Label(): @Model.Count(s)"></span>
+                        }
+                    </div>
+                    <div class="dist-legend" style="grid-template-columns:1fr">
+                        @foreach (var s in StatusUi.All)
+                        {
+                            <a class="item text-reset" asp-controller="Shipment" asp-action="Index" asp-route-status="@s">
+                                <span class="status-dot st-@s.CssKey()"></span> @s.Label()
+                                <strong>@Model.Count(s)</strong>
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h2 class="card-title"><i class="bi bi-clock-history"></i> أحدث الشحنات</h2>
+                <a asp-controller="Shipment" asp-action="Index" class="btn btn-sm btn-soft">عرض الكل</a>
+            </div>
+            @if (!Model.RecentShipments.Any())
+            {
+                <div class="empty-state">
+                    <div class="empty-icon"><i class="bi bi-box-seam"></i></div>
+                    <h3>لا توجد شحنات بعد</h3>
+                    <p>ابدأ بتسجيل أول شحنة في النظام.</p>
+                    <a asp-controller="Shipment" asp-action="Create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> شحنة جديدة</a>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-modern">
+                        <thead><tr><th>رقم التتبع</th><th>المستلم</th><th>السائق</th><th>الحالة</th><th>التاريخ</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in Model.RecentShipments)
+                            {
+                                <tr class="row-link" data-href="@Url.Action("Details", "Shipment", new { id = s.Id })">
+                                    <td><span class="tracking-code">@s.TrackingNumber</span></td>
+                                    <td><div class="cell-title">@s.ReceiverName</div><div class="cell-sub">@s.Company?.Name</div></td>
+                                    <td>@(s.Driver?.DisplayName ?? "—")</td>
+                                    <td><partial name="_StatusBadge" model="s.Status" /></td>
+                                    <td class="cell-sub">@s.CreatedAt.ToRelative()</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        @if (Model.DelayedShipments.Any())
+        {
+            <div class="card border-warning-subtle">
+                <div class="card-header">
+                    <h2 class="card-title"><i class="bi bi-exclamation-triangle text-warning"></i> شحنات متأخرة تحتاج متابعة</h2>
+                    <a asp-controller="Shipment" asp-action="Index" asp-route-status="@ShipmentStatus.Delayed" class="btn btn-sm btn-soft">عرض الكل</a>
+                </div>
+                <div class="list-group list-group-flush">
+                    @foreach (var s in Model.DelayedShipments)
+                    {
+                        <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3" asp-controller="Shipment" asp-action="Details" asp-route-id="@s.Id">
+                            <span>
+                                <span class="tracking-code">@s.TrackingNumber</span>
+                                <span class="cell-sub d-block">@s.ReceiverName · @s.DestinationAddress</span>
+                            </span>
+                            <span class="cell-sub text-danger">الموعد: @s.EstimatedDelivery.ToLocalDisplay()</span>
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h2 class="card-title"><i class="bi bi-house-gear"></i> إشغال المستودعات</h2>
+                @if (User.IsInRole(Roles.Admin))
+                {
+                    <a asp-controller="Warehouse" asp-action="Index" class="btn btn-sm btn-soft">إدارة</a>
+                }
+            </div>
+            <div class="card-body">
+                @if (!Model.Warehouses.Any())
+                {
+                    <p class="text-muted mb-0">لا توجد مستودعات.</p>
+                }
+                @foreach (var w in Model.Warehouses)
+                {
+                    var pct = w.UtilizationPercent;
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="fw-semibold text-dark">@w.Name</span>
+                            <span class="text-muted">@pct%</span>
+                        </div>
+                        <div class="meter @(pct >= 90 ? "danger" : pct >= 70 ? "warn" : "")"><span style="width:@pct%"></span></div>
+                        <div class="cell-sub mt-1">@w.CurrentCapacity.ToString("N0") / @w.MaxCapacity.ToString("N0") كغ</div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title"><i class="bi bi-activity"></i> آخر النشاطات</h2>
+            </div>
+            <div class="card-body">
+                @if (!Model.RecentActivity.Any())
+                {
+                    <p class="text-muted mb-0">لا يوجد نشاط بعد.</p>
+                }
+                else
+                {
+                    <ul class="timeline">
+                        @foreach (var log in Model.RecentActivity)
+                        {
+                            <li class="timeline-item st-@log.StatusUpdated.CssKey()">
+                                <span class="timeline-marker"><i class="bi @log.StatusUpdated.Icon()"></i></span>
+                                <div class="timeline-head">
+                                    <a class="timeline-title tracking-code" asp-controller="Shipment" asp-action="Details" asp-route-id="@log.ShipmentId">@log.Shipment?.TrackingNumber</a>
+                                    <span class="timeline-time">@log.Timestamp.ToRelative()</span>
+                                </div>
+                                <p class="timeline-note">@log.Notes</p>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+</div>

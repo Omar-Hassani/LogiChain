@@ -1,0 +1,91 @@
+@model ShipmentFormViewModel
+@{
+    var warehouses = ViewBag.Warehouses as IEnumerable<Warehouse> ?? Enumerable.Empty<Warehouse>();
+    var companyLocked = ViewData["CompanyLocked"] as bool? == true;
+}
+
+<div class="form-section">
+    <h2 class="form-section-title"><i class="bi bi-person-lines-fill"></i> بيانات المرسل والمستلم</h2>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label asp-for="SenderName" class="form-label required"></label>
+            <input asp-for="SenderName" class="form-control" placeholder="الاسم الكامل للمرسل" />
+            <span asp-validation-for="SenderName" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="SenderPhone" class="form-label"></label>
+            <input asp-for="SenderPhone" class="form-control ltr text-end" placeholder="+963 9xx xxx xxx" />
+            <span asp-validation-for="SenderPhone" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="ReceiverName" class="form-label required"></label>
+            <input asp-for="ReceiverName" class="form-control" placeholder="الاسم الكامل للمستلم" />
+            <span asp-validation-for="ReceiverName" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="ReceiverPhone" class="form-label"></label>
+            <input asp-for="ReceiverPhone" class="form-control ltr text-end" placeholder="+963 9xx xxx xxx" />
+            <span asp-validation-for="ReceiverPhone" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="ReceiverEmail" class="form-label required"></label>
+            <input asp-for="ReceiverEmail" class="form-control ltr text-end" placeholder="receiver@example.com" />
+            <div class="form-text">تُرسل إليه إشعارات تحديث الحالة تلقائياً.</div>
+            <span asp-validation-for="ReceiverEmail" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="DestinationAddress" class="form-label required"></label>
+            <input asp-for="DestinationAddress" class="form-control" placeholder="المدينة، الحي، الشارع، رقم البناء" />
+            <span asp-validation-for="DestinationAddress" class="text-danger small"></span>
+        </div>
+    </div>
+</div>
+
+<div class="form-section">
+    <h2 class="form-section-title"><i class="bi bi-box2"></i> تفاصيل الشحنة والتوزيع</h2>
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label asp-for="Weight" class="form-label required"></label>
+            <input asp-for="Weight" class="form-control" type="number" step="0.01" min="0.01" placeholder="0.00" />
+            <span asp-validation-for="Weight" class="text-danger small"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="CompanyId" class="form-label required"></label>
+            @if (companyLocked)
+            {
+                <input type="hidden" asp-for="CompanyId" />
+                <select class="form-select" asp-items="ViewBag.Companies" disabled></select>
+            }
+            else
+            {
+                <select asp-for="CompanyId" class="form-select" asp-items="ViewBag.Companies">
+                    <option value="">— اختر الشركة —</option>
+                </select>
+            }
+            <span asp-validation-for="CompanyId" class="text-danger small"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="WarehouseId" class="form-label"></label>
+            <select asp-for="WarehouseId" class="form-select" data-company-source="#CompanyId">
+                <option value="">— بدون مستودع —</option>
+                @foreach (var w in warehouses)
+                {
+                    var free = w.MaxCapacity - w.CurrentCapacity;
+                    <option value="@w.Id" data-company="@w.CompanyId" selected="@(Model.WarehouseId == w.Id)">@w.Name (متاح @free.ToString("N0") كغ)</option>
+                }
+            </select>
+            <span asp-validation-for="WarehouseId" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="EstimatedDelivery" class="form-label"></label>
+            <input asp-for="EstimatedDelivery" class="form-control" type="datetime-local" />
+            <div class="form-text">تُعلَّم الشحنة «متأخرة» تلقائياً إذا تجاوزت هذا الموعد.</div>
+            <span asp-validation-for="EstimatedDelivery" class="text-danger small"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Description" class="form-label"></label>
+            <textarea asp-for="Description" class="form-control" rows="2" placeholder="مثال: أجهزة إلكترونية، قابل للكسر"></textarea>
+            <span asp-validation-for="Description" class="text-danger small"></span>
+        </div>
+    </div>
+</div>

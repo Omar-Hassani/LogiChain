@@ -9,19 +9,21 @@ namespace LogiChain.Models
         [Key]
         public int Id { get; set; }
 
-        [Required]
         public int ShipmentId { get; set; }
-        [ForeignKey("ShipmentId")]
+        [ForeignKey(nameof(ShipmentId))]
         public virtual Shipment? Shipment { get; set; }
 
-        [Required]
         public ShipmentStatus StatusUpdated { get; set; }
 
-        // الإحداثيات الجغرافية لموقع الشاحنة أثناء التحديث
         public double? Latitude { get; set; }
         public double? Longitude { get; set; }
 
-        public string Notes { get; set; } = string.Empty; // مثل: "تأخير بسبب الازدحام"
+        [StringLength(500)]
+        public string Notes { get; set; } = string.Empty;
+
+        // Who made the change ("النظام" for automated entries)
+        [StringLength(256)]
+        public string? CreatedBy { get; set; }
 
         public DateTime Timestamp { get; set; } = DateTime.UtcNow;
     }

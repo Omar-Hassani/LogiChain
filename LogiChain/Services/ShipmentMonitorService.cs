@@ -1,17 +1,16 @@
 ﻿using LogiChain.Interfaces;
 using LogiChain.Models.Enums;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 
 namespace LogiChain.Services
 {
-    // 💡 الكلاس يرث من BackgroundService المدمج في دوت نت للأتمتة
+    // Marks overdue shipments as Delayed once a minute
     public class ShipmentMonitorService : BackgroundService
     {
+        private static readonly TimeSpan Period = TimeSpan.FromMinutes(1);
+
         private readonly IServiceProvider _serviceProvider;
         private readonly ILogger<ShipmentMonitorService> _logger;
-        private readonly TimeSpan _period = TimeSpan.FromMinutes(1); // الوقت المستغرق بين كل فحص (دقيقة واحدة)
 
         public ShipmentMonitorService(IServiceProvider serviceProvider, ILogger<ShipmentMonitorService> logger)
         {
@@ -21,62 +20,52 @@ namespace LogiChain.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            _logger.LogInformation("🚀 Shipment Monitor Background Service is starting...");
+            _logger.LogInformation("Shipment monitor started.");
+            using var timer = new PeriodicTimer(Period);
 
-            // حلقة تكرارية تستمر في العمل طالما أن السيرفر يعمل ولم يتم إطفاؤه
-            while (!stoppingToken.IsCancellationRequested)
+            do
             {
                 try
                 {
-                    _logger.LogInformation("🔍 Background Worker checking for delayed shipments at: {time}", DateTime.UtcNow);
-
-                    // ⚠️ معلومة هندسية: الـ Background Service يعتبر (Singleton)، بينما الـ DbContext يعتبر (Scoped).
-                    // لذلك لا يجوز حقن الـ UnitOfWork مباشرة في الكونستركتور، بل ننشئ Scope مؤقت هنا لقراءة قاعدة البيانات بأمان.
-                    using (var scope = _serviceProvider.CreateScope())
-                    {
-                        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-
-                        // جلب الشحنات التي تجاوزت موعدها ولم تسلم بعد
-                        var delayedShipments = await unitOfWork.Shipments.FindAsync(s =>
-                            s.Status != ShipmentStatus.Delivered &&
-                            s.Status != ShipmentStatus.Delayed &&
-                            s.EstimatedDelivery < DateTime.UtcNow);
-
-                        if (delayedShipments.Any())
-                        {
-                            foreach (var shipment in delayedShipments)
-                            {
-                                shipment.Status = ShipmentStatus.Delayed;
-                                unitOfWork.Shipments.Update(shipment);
-
-                                // إضافة سجل جديد في الـ History يفيد بأن النظام هو من رصد التأخير تلقائياً
-                                var log = new Models.ShipmentLog
-                                {
-                                    ShipmentId = shipment.Id,
-                                    StatusUpdated = ShipmentStatus.Delayed,
-                                    Notes = "System Automated Warning: Shipment tagged as DELAYED due to exceeding estimated delivery time.",
-                                    Timestamp = DateTime.UtcNow
-                                };
-                                await unitOfWork.ShipmentLogs.AddAsync(log);
-
-                                _logger.LogWarning("⚠️ Shipment {Tracking} has been marked as DELAYED automatically.", shipment.TrackingNumber);
-                            }
-
-                            // حفظ التعديلات في قاعدة البيانات
-                            await unitOfWork.CompleteAsync();
-                        }
-                    }
+                    await CheckDelayedShipmentsAsync(stoppingToken);
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    _logger.LogError(ex, "❌ An error occurred inside Shipment Monitor Background Service.");
+                    _logger.LogError(ex, "Shipment monitor failed.");
                 }
-
-                // انتظر لمدة دقيقة قبل الفحص التالي
-                await Task.Delay(_period, stoppingToken);
             }
+            while (await WaitAsync(timer, stoppingToken));
+        }
 
-            _logger.LogInformation("🛑 Shipment Monitor Background Service is stopping.");
+        private static async Task<bool> WaitAsync(PeriodicTimer timer, CancellationToken ct)
+        {
+            try { return await timer.WaitForNextTickAsync(ct); }
+            catch (OperationCanceledException) { return false; }
+        }
+
+        private async Task CheckDelayedShipmentsAsync(CancellationToken ct)
+        {
+            // The hosted service is a singleton while the DbContext is scoped: create a scope per run
+            using var scope = _serviceProvider.CreateScope();
+            var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+            var shipmentService = scope.ServiceProvider.GetRequiredService<IShipmentService>();
+
+            var now = DateTime.UtcNow;
+            var overdue = await unitOfWork.Shipments.Query()
+                .Where(s => s.EstimatedDelivery != null && s.EstimatedDelivery < now &&
+                            s.Status != ShipmentStatus.Delivered &&
+                            s.Status != ShipmentStatus.Cancelled &&
+                            s.Status != ShipmentStatus.Delayed)
+                .OrderBy(s => s.EstimatedDelivery)
+                .Take(200)
+                .ToListAsync(ct);
+
+            foreach (var shipment in overdue)
+            {
+                await shipmentService.ChangeStatusAsync(shipment, ShipmentStatus.Delayed,
+                    "تنبيه آلي: تجاوزت الشحنة موعد التسليم المتوقع.", "النظام", null);
+                _logger.LogWarning("Shipment {Tracking} marked as delayed.", shipment.TrackingNumber);
+            }
         }
     }
 }

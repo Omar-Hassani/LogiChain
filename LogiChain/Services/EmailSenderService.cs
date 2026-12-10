@@ -7,39 +7,49 @@ namespace LogiChain.Services
     public class EmailSenderService : IEmailSenderService
     {
         private readonly IConfiguration _configuration;
+        private readonly ILogger<EmailSenderService> _logger;
 
-        public EmailSenderService(IConfiguration configuration)
+        public EmailSenderService(IConfiguration configuration, ILogger<EmailSenderService> logger)
         {
             _configuration = configuration;
+            _logger = logger;
         }
 
         public async Task SendEmailAsync(string toEmail, string subject, string htmlMessage)
         {
-            var smtpServer = _configuration["EmailSettings:SmtpServer"];
-            var port = int.Parse(_configuration["EmailSettings:Port"] ?? "587");
-            var senderName = _configuration["EmailSettings:SenderName"];
-            var senderEmail = _configuration["EmailSettings:SenderEmail"];
-            var username = _configuration["EmailSettings:Username"];
-            var password = _configuration["EmailSettings:Password"];
+            var settings = _configuration.GetSection("EmailSettings");
+            var smtpServer = settings["SmtpServer"];
+            var senderEmail = settings["SenderEmail"];
+            var username = settings["Username"];
+            var password = settings["Password"];
 
-            using (var client = new SmtpClient(smtpServer, port))
+            // Not configured (empty or still the sample values): log instead of failing
+            if (string.IsNullOrWhiteSpace(smtpServer) || string.IsNullOrWhiteSpace(senderEmail) ||
+                string.IsNullOrWhiteSpace(password) || senderEmail.StartsWith("your-", StringComparison.OrdinalIgnoreCase))
             {
-                // 💡 الحل: تفعيل الـ SSL/TLS القياسي في دوت نت دون استدعاء خصائص غير موجودة
-                client.Credentials = new NetworkCredential(username, password);
-                client.EnableSsl = true;
-
-                var mailMessage = new MailMessage
-                {
-                    From = new MailAddress(senderEmail!, senderName),
-                    Subject = subject,
-                    Body = htmlMessage,
-                    IsBodyHtml = true
-                };
-
-                mailMessage.To.Add(toEmail);
-
-                await client.SendMailAsync(mailMessage);
+                _logger.LogWarning("EmailSettings are not configured; skipped email to {To}: {Subject}", toEmail, subject);
+                return;
             }
+
+            var port = int.TryParse(settings["Port"], out var p) ? p : 587;
+
+            using var client = new SmtpClient(smtpServer, port)
+            {
+                Credentials = new NetworkCredential(username, password),
+                EnableSsl = true
+            };
+
+            using var mailMessage = new MailMessage
+            {
+                From = new MailAddress(senderEmail, settings["SenderName"] ?? "LogiChain"),
+                Subject = subject,
+                Body = htmlMessage,
+                IsBodyHtml = true
+            };
+            mailMessage.To.Add(toEmail);
+
+            await client.SendMailAsync(mailMessage);
+            _logger.LogInformation("Email sent to {To}: {Subject}", toEmail, subject);
         }
     }
 }

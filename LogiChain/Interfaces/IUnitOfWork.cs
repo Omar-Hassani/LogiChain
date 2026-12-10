@@ -2,13 +2,13 @@
 
 namespace LogiChain.Interfaces
 {
-    public interface IUnitOfWork : IDisposable
+    public interface IUnitOfWork
     {
         IShipmentRepository Shipments { get; }
         IGenericRepository<Company> Companies { get; }
         IGenericRepository<Warehouse> Warehouses { get; }
         IGenericRepository<ShipmentLog> ShipmentLogs { get; }
 
-        Task<int> CompleteAsync(); // الـ SaveChanges الحقيقية تدار هنا
+        Task<int> CompleteAsync(CancellationToken cancellationToken = default);
     }
 }

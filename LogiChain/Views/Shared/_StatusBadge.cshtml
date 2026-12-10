@@ -1,0 +1,6 @@
+@model LogiChain.Models.Enums.ShipmentStatus
+@using LogiChain.Helpers
+@{
+    var size = ViewData["Size"] as string;
+}
+<span class="status-badge st-@Model.CssKey() @size" data-status-badge><i class="bi @Model.Icon()"></i><span>@Model.Label()</span></span>
