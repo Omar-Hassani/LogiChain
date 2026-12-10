@@ -28,9 +28,6 @@
 ## 🚀 Getting Started
 
 ### Prerequisites
-## 🚀 Getting Started
-
-### Prerequisites
 
 - [.NET SDK 8.0+](https://dotnet.microsoft.com/download)
 - [SQL Server](https://www.microsoft.com/en-us/sql-server/) or LocalDB
